@@ -14,4 +14,4 @@ export const pushKey = 'BGY8kGp6m-dhNx_nLsP_4TtEkWpEsizhD4wYGKB-GOGcTqd5twBfMGM0
 // Erst auf true stellen, wenn der Zeitplan in helfer/Code.gs läuft (Funktion einrichten).
 export const erinnerungen = false;
 // Liest Rezepte aus Links: Adresse der Web-App aus helfer/Code.gs, beginnt mit https://script.google.com/macros/s/
-export const helferUrl = '';
+export const helferUrl = 'https://script.google.com/macros/s/AKfycbyDPxCa101NSQvPiLKdGWg0yyPXn5rB0CpfSMbhNKgx2aKJv0RMsqUb0RZv8Y-prlUVNg/exec';
