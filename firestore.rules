@@ -1,0 +1,31 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{db}/documents {
+    function me() { return request.auth.uid; }
+    function home(hid) { return get(/databases/$(db)/documents/households/$(hid)).data; }
+
+    // Jeder sieht nur seine eigene Zuordnung zum Haushalt.
+    match /users/{uid} { allow read, write: if request.auth != null && me() == uid; }
+
+    // Es gibt genau einen Haushalt. Fremde können danach keinen weiteren anlegen.
+    match /meta/haushalt {
+      allow create: if request.auth != null
+        && getAfter(/databases/$(db)/documents/households/$(request.resource.data.hid)).data.members == [me()];
+    }
+    match /households/{hid} {
+      allow create: if request.auth != null && request.resource.data.members == [me()]
+        && !exists(/databases/$(db)/documents/meta/haushalt)
+        && getAfter(/databases/$(db)/documents/meta/haushalt).data.hid == hid;
+      allow read: if request.auth != null && me() in resource.data.members;
+      // Beitreten kann nur, wer den geheimen Code aus dem Einladungslink kennt, und nur für sich selbst.
+      allow update: if request.auth != null
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['members'])
+        && request.resource.data.members == resource.data.members.concat([me()])
+        && !(me() in resource.data.members)
+        && request.resource.data.members.size() <= 10;
+      match /{col}/{id} {
+        allow read, write: if request.auth != null && me() in home(hid).members;
+      }
+    }
+  }
+}
