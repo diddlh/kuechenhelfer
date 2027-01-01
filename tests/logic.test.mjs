@@ -106,3 +106,13 @@ test('Rezept aus Instagram-Text', () => {
   const q = L.readRecipe('Schnelle Suppe\n500 g Kürbis\n1 Dose Kokosmilch\nAlles würfeln, 20 Minuten kochen und danach fein pürieren.'); assert.equal(q.ingredients, '500 g Kürbis\n1 Dose Kokosmilch'); assert.match(q.steps, /pürieren/);
   assert.equal(L.readRecipe('https://pin.it/xyz').title, '');
 });
+test('Ist ok: gilt je Person und nur für die genannte Unverträglichkeit', () => {
+  const r = { ingredients: '1 EL Honig\n200 g Apfel', servings: 2, meals: ['a'], swaps: { [L.keyOf('Honig')]: { ok: { f: L.okRules('Honig', F, D) } } } };
+  assert.equal(L.okRules('Honig', F, D), 'fructose');
+  let a = L.analyze(r, [F], D); assert.deepEqual(a.conflicts.map(c => c.ing.n), ['Apfel']); assert.equal(a.fine[0].who[0].id, 'f');
+  a = L.analyze(r, [V, F], D); assert.deepEqual(a.conflicts.find(c => c.ing.n === 'Honig').who.map(p => p.id), ['v']);
+  r.swaps[L.keyOf('Apfel')] = { mode: null, to: '', ok: { f: 'fructose' } };
+  a = L.analyze(r, [F], D); assert.equal(a.status, 'ok'); assert.equal(L.needs(r, [F], 0, D).length, 2); assert.ok(L.needs(r, [F], 0, D).some(x => x.n === 'Apfel' && x.q === 100));
+  const F2 = { ...F, rules: [...F.rules, { id: 'wort', word: 'Honig' }] };
+  assert.equal(L.analyze(r, [F2], D).conflicts.length, 1);
+});

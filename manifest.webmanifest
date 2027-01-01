@@ -7,21 +7,21 @@
  "start_url": "./",
  "scope": "./",
  "display": "standalone",
- "background_color": "#f7f5f3",
- "theme_color": "#f7f5f3",
+ "background_color": "#f4f6f7",
+ "theme_color": "#f4f6f7",
  "icons": [
   {
-   "src": "icons/icon-192.png",
+   "src": "icons/topf-192.png",
    "sizes": "192x192",
    "type": "image/png"
   },
   {
-   "src": "icons/icon-512.png",
+   "src": "icons/topf-512.png",
    "sizes": "512x512",
    "type": "image/png"
   },
   {
-   "src": "icons/maskable-512.png",
+   "src": "icons/topf-rund-512.png",
    "sizes": "512x512",
    "type": "image/png",
    "purpose": "maskable"

@@ -54,6 +54,9 @@ Die Zeiten stehen ganz oben in `Code.gs` bei `ZEITEN`.
 - **Kopieren:** Rezepte > **+** > **Einfügen**.
 - **Screenshots:** Aus der Galerie teilen oder bei **+** auf „Screenshots lesen“ tippen. Das klappt auch bei Instagram, das seinen Text meist nicht hergibt.
 
+## Kleine Mengen sind ok
+Im Rezept unter der Zutat auf den Hinweis tippen und „Ist ok für …“ anhaken. Das gilt nur für dieses Rezept, diese Person und diese Unverträglichkeit.
+
 ## So läuft die Woche
 - Ab **Mittwoch** zeigt die App jedem zuerst den Wochen-Check für die nächste Woche. Erst danach geht alles andere auf.
 - **Freitag 18 Uhr** ist Schluss, damit Samstag eingekauft werden kann. Wer danach ändert, steht im Kochplan.

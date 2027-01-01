@@ -145,18 +145,22 @@ function hits(name, person, date) {
 
 // Ergebnis je Zutat: wen betrifft es, womit ersetzen, für alle oder getrennt?
 // status: ok | angepasst | offen (noch niemand hat entschieden) | nein
+// swaps[Zutat].ok = { Person: 'fructose|…' }: diese Menge verträgt sie trotzdem. Gilt nur für die dabei genannten
+// Unverträglichkeiten, damit eine später eingetragene Allergie nicht untergeht. Steht in fine, nicht in conflicts.
+export const okKey = r => r.id === 'wort' ? 'wort:' + String(r.word || '').toLowerCase().trim() : r.id;
 export function analyze(recipe, persons, date) {
-  const conflicts = [];
+  const conflicts = [], fine = [];
   parseLines(recipe.ingredients).forEach((ing, i) => {
-    const who = [], defs = [];
+    const who = [], defs = [], good = [], goodDefs = [], key = keyOf(ing.n), own = recipe.swaps?.[key];
     for (const p of persons) {
-      const h = hits(ing.n, p, date);
+      const all = hits(ing.n, p, date), okay = String(own?.ok?.[p.id] || '').split('|'), h = all.filter(d => !okay.includes(okKey(d.rule)));
+      if (all.length && !h.length) { good.push(p); goodDefs.push(...all); }
       if (h.length) { who.push(p); defs.push(...h); }
     }
+    if (good.length) fine.push({ i, ing, key, who: good, labels: [...new Set(goodDefs.map(d => ruleLabel(d.rule)))] });
     if (!who.length) return;
-    const key = keyOf(ing.n), own = recipe.swaps?.[key];
     let swap;
-    if (own) swap = { to: own.to || '', mode: own.mode, state: own.mode === 'nein' ? 'nein' : 'ok' };
+    if (own?.mode) swap = { to: own.to || '', mode: own.mode, state: own.mode === 'nein' ? 'nein' : 'ok' };
     else {
       const to = defs.flatMap(d => d.def.to || []).find(t => who.every(p => !hits(t, p, date).length));
       swap = { to: to || '', f: defs.find(d => d.def.to?.includes(to))?.def.f || 1, mode: defs.some(d => d.def.mode !== 'getrennt') ? 'alle' : 'getrennt', state: to ? 'ok' : 'offen' };
@@ -166,8 +170,10 @@ export function analyze(recipe, persons, date) {
     conflicts.push({ i, ing, key, who, labels: [...new Set(defs.map(d => ruleLabel(d.rule)))], hint: defs.find(d => d.def.hint)?.def.hint || '', ...swap });
   });
   const status = conflicts.some(c => c.state === 'nein') ? 'nein' : conflicts.some(c => c.state === 'offen') ? 'offen' : conflicts.length ? 'angepasst' : 'ok';
-  return { status, conflicts };
+  return { status, conflicts, fine };
 }
+// Unverträglichkeiten, die eine Zutat bei einer Person trifft, als Text für swaps.ok
+export const okRules = (name, person, date) => [...new Set(hits(name, person, date).map(d => okKey(d.rule)))].join('|');
 
 // Zutaten für die Esser, mit eingerechnetem Ersatz.
 export function needs(recipe, persons, guests, date) {

@@ -295,8 +295,8 @@ function recSheet(id, slot) {
   open(r.title, `<div id="hero"></div><p class="dim" style="margin-top:0">${[r.minutes ? esc(r.minutes) + ' Minuten' : '', starTxt(avg(id)), link].filter(Boolean).join(', ')}</p>
     ${btn('cook', 'Jetzt kochen', 'wide', `data-id="${id}"`)}
     <div class="row" style="margin-top:22px"><h2 class="grow">Zutaten</h2><button type="button" class="x" data-a="por" data-v="-1" aria-label="Weniger Portionen">${svg('minus')}</button><b>${n}</b><button type="button" class="x" data-a="por" data-v="1" aria-label="Mehr Portionen">${svg('plus')}</button></div>
-    ${noIng(r) ? '<p class="dim">Noch keine Zutaten eingetragen. Deshalb wird das Rezept nicht von selbst vorgeschlagen.</p>' : ''}<ul class="list">${L.parseLines(r.ingredients).map((x, i) => { const c = a.conflicts.find(q => q.i === i), y = { key: L.keyOf(x.n), n: L.baseName(x.n) };
-      return `<li><span class="q">${x.q === null ? '' : esc(L.fmtQty(x.q * n / (r.servings || 4), x.u))}</span><span class="t">${esc(x.n)}</span>${ui.prefs ? tri(y) : ''}${c ? `<button type="button" class="sub ${c.state !== 'ok' ? 'open' : ''}" data-a="swapEdit" data-id="${id}" data-k="${esc(c.key)}" data-n="${esc(y.n)}">${swapText(c)}</button>` : ''}</li>`; }).join('')}</ul>
+    ${noIng(r) ? '<p class="dim">Noch keine Zutaten eingetragen. Deshalb wird das Rezept nicht von selbst vorgeschlagen.</p>' : ''}<ul class="list">${L.parseLines(r.ingredients).map((x, i) => { const c = a.conflicts.find(q => q.i === i), g = a.fine.find(q => q.i === i), y = { key: L.keyOf(x.n), n: L.baseName(x.n) };
+      return `<li><span class="q">${x.q === null ? '' : esc(L.fmtQty(x.q * n / (r.servings || 4), x.u))}</span><span class="t">${esc(x.n)}</span>${ui.prefs ? tri(y) : ''}${c ? `<button type="button" class="sub ${c.state !== 'ok' ? 'open' : ''}" data-a="swapEdit" data-id="${id}" data-k="${esc(c.key)}" data-n="${esc(y.n)}">${swapText(c)}</button>` : ''}${g ? `<button type="button" class="sub" data-a="swapEdit" data-id="${id}" data-k="${esc(g.key)}" data-n="${esc(y.n)}">Für ${esc(g.who.map(p => p.name).join(' und '))} ist das ok</button>` : ''}</li>`; }).join('')}</ul>
     ${btn('prefs', ui.prefs ? 'Fertig bewertet' : 'Zutaten bewerten', 'txt')}
     <h2 style="margin-top:20px">Zubereitung</h2>${steps(r).length ? `<ol>${steps(r).map(s => `<li><span>${esc(s)}</span></li>`).join('')}</ol>` : '<p class="dim">Noch keine Anleitung eingetragen.</p>'}
     <h2 style="margin-top:22px">Wie schmeckt es dir?</h2>${stars(id, D().ratings[`${id}_${me()}`]?.stars || 0)}
@@ -314,12 +314,13 @@ function swapText(c) {
   return `${c.mode === 'alle' ? 'Für alle' : `Für ${esc(who)}`}: ${esc(t)}${c.hint ? ` (${esc(c.hint)})` : ''}`;
 }
 function swapEdit(id, key, n) {
-  const r = recipe(id), c = L.analyze(r, people(), today()).conflicts.find(x => x.key === key) || { to: '', mode: 'alle', who: [], labels: [] }, own = r.swaps?.[key];
-  const cur = own ? own.mode : c.state === 'offen' ? '' : c.mode;
-  form('swapedit', `${n} anpassen`, `<p>${esc(c.who.map(p => p.name).join(' und '))}: ${esc(c.labels.join(', '))}</p><form data-s="swapSave" data-id="${id}" data-k="${esc(key)}">
-    <label class="f">Ersetzen durch (leer heißt weglassen)<input id="sto" name="to" value="${esc(own ? own.to : c.to)}"></label>
-    <fieldset style="border:0;padding:0;margin:14px 0">${[['alle', 'Für alle im Topf so kochen'], ['getrennt', 'Nur für die betroffene Portion'], ['nein', 'Geht nicht, Rezept dann nicht vorschlagen']].map(([v, t]) => `<label class="chk"><input type="radio" name="mode" value="${v}" required ${cur === v ? 'checked' : ''}><span>${t}</span></label>`).join('')}</fieldset>
-    <div class="row"><button class="btn grow">Speichern</button>${own ? btn('swapReset', 'Automatisch', 'alt', `data-id="${id}" data-k="${esc(key)}"`) : ''}</div></form>`);
+  const r = recipe(id), a = L.analyze(r, people(), today()), c = a.conflicts.find(x => x.key === key), g = a.fine.find(x => x.key === key), own = r.swaps?.[key];
+  const has = (x, p) => !!x?.who.some(q => q.id === p.id), who = people().filter(p => has(c, p) || has(g, p)), cur = own?.mode || (!c || c.state === 'offen' ? '' : c.mode), all = !c;
+  form('swapedit', `${n} anpassen`, `<p>${esc(who.map(p => p.name).join(' und '))}: ${esc([...new Set([...(c?.labels || []), ...(g?.labels || [])])].join(', '))}</p><form data-s="swapSave" data-id="${id}" data-k="${esc(key)}" data-n="${esc(n)}">
+    ${who.map(p => `<label class="chk"><input type="checkbox" name="ok" value="${p.id}" data-c="swapOk" ${has(g, p) ? 'checked' : ''}><span>Ist ok für ${esc(p.name)}<br><small>So wenig, dass nichts geändert werden muss</small></span></label>`).join('')}
+    <fieldset id="swaprest" style="border:0;padding:0;margin:14px 0" ${all ? 'disabled hidden' : ''}><label class="f">Ersetzen durch (leer heißt weglassen)<input id="sto" name="to" value="${esc(own?.mode ? own.to : c?.to)}"></label>
+    ${[['alle', 'Für alle im Topf so kochen'], ['getrennt', 'Nur für die betroffene Portion'], ['nein', 'Geht nicht, Rezept dann nicht vorschlagen']].map(([v, t]) => `<label class="chk"><input type="radio" name="mode" value="${v}" required ${cur === v ? 'checked' : ''}><span>${t}</span></label>`).join('')}</fieldset>
+    <div class="row" style="margin-top:14px"><button class="btn grow">Speichern</button>${own ? btn('swapReset', 'Automatisch', 'alt', `data-id="${id}" data-k="${esc(key)}"`) : ''}</div></form>`);
 }
 function recForm(id, pre = {}) {
   const r = id ? recipe(id) : { meals: ['a'], servings: 4, ...JSON.parse(ls.get('entwurf') || '{}'), ...pre };
@@ -542,7 +543,7 @@ const S = {
     store.set('recipes', id, r); if (!d.id) ls.set('entwurf', null);
     A.rec({ id }); toast('Rezept gespeichert.');
   },
-  swapSave(f, d) { store.merge('recipes', d.id, { swaps: { [d.k]: { to: f.get('to').trim(), mode: f.get('mode') } } }); const s = ui.slot; A.rec({ id: d.id, slot: s }); },
+  swapSave(f, d) { store.merge('recipes', d.id, { swaps: { [d.k]: { to: (f.get('to') || '').trim(), mode: f.get('mode'), ok: Object.fromEntries(people().map(p => [p.id, f.getAll('ok').includes(p.id) ? L.okRules(d.n, p, today()) : null])) } } }); const s = ui.slot; A.rec({ id: d.id, slot: s }); },
   personSave(f, d) {
     readRules(); const rules = ui.rules.filter(r => r.id !== 'wort' || r.word?.trim()), o = { ...(f.has('name') ? { name: f.get('name').trim(), color: f.get('color') } : {}), ok: f.get('ok').trim(), rules };
     if (rules.some(r => r.from && r.to && r.to < r.from)) return toast('Das Ende liegt vor dem Anfang. Bitte den Zeitraum prüfen.');
@@ -568,6 +569,7 @@ const S = {
   },
 };
 const C = {
+  swapOk: () => { const all = [...document.querySelectorAll('[data-c=swapOk]')].every(x => x.checked), f = $('#swaprest'); f.hidden = f.disabled = all; },
   maxm: el => store.merge('settings', 'haushalt', { maxMinutes: +el.value }), pm: () => store.merge('settings', 'haushalt', { meals: [...document.querySelectorAll('[data-c=pm]:checked')].map(x => x.value) }),
   cookon: el => { const d = el.dataset.id.split('_')[0]; if (!el.value || el.value <= d) store.merge('plan', el.dataset.id, { cookOn: el.value && el.value < d ? el.value : null }); else toast('Vorkochen geht nur vor dem Essen.'); },
   lock: el => store.merge('plan', el.dataset.id, { locked: el.checked }), maincook: el => store.merge('settings', 'haushalt', { cook: el.value }), whocooks: el => store.merge('plan', el.dataset.id, { cook: el.value || null }),
