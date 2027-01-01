@@ -27,35 +27,39 @@ Einmalig, am besten am Laptop. Die Namen der Menüpunkte können sich leicht unt
 3. Auf jedem Handy: Chrome-Menü > **Zum Startbildschirm hinzufügen** > **Installieren**.
    Danach erscheint Küchenhelfer auch beim Teilen aus Instagram, Pinterest und Chrome.
 
-## 4. Erinnerungen und Rezepte aus Links (ca. 15 Minuten, empfohlen)
-Dafür läuft ein kleines Skript kostenlos in deinem Google-Konto. Ohne diesen Schritt funktioniert alles andere trotzdem.
-1. Firebase > **Projekteinstellungen** > **Cloud Messaging** > Web-Push-Zertifikate > **Schlüsselpaar generieren**.
-   Der angezeigte Schlüssel ist öffentlich und kommt in `js/config.js` bei `pushKey`.
-2. Firebase > **Projekteinstellungen** > **Dienstkonten** > **Neuen privaten Schlüssel generieren**. Eine Datei wird geladen.
-   **Diese Datei ist geheim.** Nie ins Repository legen, nie verschicken, auch nicht an Claude.
-3. https://script.google.com > **Neues Projekt**. Den Inhalt von `helfer/Code.gs` einfügen.
+## 4. Rezepte automatisch auslesen
+Ein kleines Skript in deinem Google-Konto liest Links, Texte und Screenshots.
+1. https://aistudio.google.com/apikey > **API-Schlüssel erstellen**, Projekt `kuechenhelfer`. Der Schlüssel ist geheim.
+2. https://script.google.com > **Neues Projekt**, Name `Küchenhelfer`. Den Inhalt von `helfer/Code.gs` einfügen.
    Zahnrad > „Manifestdatei appsscript.json anzeigen“ einschalten und dort den Inhalt von `helfer/appsscript.json` einfügen.
-4. Zahnrad > **Skripteigenschaften** > Eigenschaft `SCHLUESSEL` anlegen und den ganzen Inhalt der geheimen Datei als Wert einfügen. Danach die Datei vom Laptop löschen.
-5. Oben rechts **Bereitstellen** > Neue Bereitstellung > Typ **Web-App** > Ausführen als **Ich**, Zugriff **Jeder** > Bereitstellen.
-   Google fragt nach der Erlaubnis und warnt, dass die App nicht überprüft ist. Das ist dein eigenes Skript: Erweitert > weiter.
+3. Zahnrad > **Skripteigenschaften** > Eigenschaft `GEMINI`, Wert ist der Schlüssel aus Punkt 1.
+4. Funktion **pruefen** ausführen. Google fragt nach der Erlaubnis und warnt, dass die App nicht überprüft ist. Das ist dein eigenes Skript: Erweitert > weiter. Im Protokoll muss „Alles in Ordnung“ stehen.
+5. **Bereitstellen** > Neue Bereitstellung > **Web-App** > Ausführen als **Ich**, Zugriff **Jeder**.
    Die Adresse (`https://script.google.com/macros/s/…/exec`) kommt in `js/config.js` bei `helferUrl`.
-   „Jeder“ ist nötig, damit die App das Skript erreicht. Es antwortet nur, wenn der geheime Haushaltscode stimmt.
-6. Geänderte `js/config.js` hochladen. Auf jedem Handy die App öffnen und bei „Soll ich dich an die Häkchen erinnern?“ auf **Ja** tippen.
-7. Im Skript oben die Funktion **einrichten** auswählen und auf **Ausführen** tippen. Jedes Handy bekommt eine Probe.
+   Das Skript antwortet nur angemeldeten Mitgliedern eures Haushalts.
+
+Wird `Code.gs` später geändert: Bereitstellen > Bereitstellungen verwalten > Stift > **Neue Version**. So bleibt die Adresse gleich.
+
+## 5. Erinnerungen
+1. Firebase > **Projekteinstellungen** > **Dienstkonten** > **Neuen privaten Schlüssel generieren**. Eine Datei wird geladen.
+   **Diese Datei ist geheim.** Nie ins Repository legen, nie verschicken, auch nicht an Claude.
+2. Im Skript: Zahnrad > **Skripteigenschaften** > Eigenschaft `SCHLUESSEL`, Wert ist der ganze Inhalt der Datei. Danach die Datei löschen.
+3. In `js/config.js` `erinnerungen` auf `true` stellen und hochladen. Auf jedem Handy „Ja, erinnern“ antippen.
+4. Im Skript die Funktion **einrichten** ausführen. Jedes Handy bekommt eine Probe.
 
 Die Zeiten stehen ganz oben in `Code.gs` bei `ZEITEN`.
 
 ## Rezepte von Instagram und Pinterest
-- **Teilen:** In der anderen App auf Teilen tippen und **Küchenhelfer** wählen. Das geht erst, wenn die App installiert ist.
-- **Kopieren:** Rezepte > **+** > **Einfügen**. Es geht mit Links und mit kopiertem Text.
-- Viele Rezeptseiten füllen sich mit Schritt 4 von selbst aus. Instagram gibt den Text oft nicht her. Dann den Beitragstext kopieren und auch einfügen.
+- **Teilen:** In der anderen App auf Teilen, dann auf **Mehr** oder **Teilen über** und **Küchenhelfer** wählen. Die App muss über Chrome installiert sein.
+- **Kopieren:** Rezepte > **+** > **Einfügen**.
+- **Screenshots:** Aus der Galerie teilen oder bei **+** auf „Screenshots lesen“ tippen. Das klappt auch bei Instagram, das seinen Text meist nicht hergibt.
 
 ## So läuft die Woche
 - Ab **Mittwoch** zeigt die App jedem zuerst den Wochen-Check für die nächste Woche. Erst danach geht alles andere auf.
 - **Freitag 18 Uhr** ist Schluss, damit Samstag eingekauft werden kann. Wer danach ändert, steht im Kochplan.
 - Nur wer tippt, ist eingeplant. Eintragen geht bis vier Wochen voraus: eigenes Bild > **Meine Häkchen**.
 - Wer die App einrichtet, ist **Admin**: Feedback, Personen, Farben. Weitergeben geht im Admin-Bereich.
-- Wer noch fehlt, wird am Mittwoch und Donnerstag gegen 17 Uhr und am Freitag mehrmals erinnert (braucht Schritt 4).
+- Wer noch fehlt, wird am Mittwoch und Donnerstag gegen 17 Uhr und am Freitag mehrmals erinnert (braucht Schritt 5).
 
 ## Neue Versionen
 Dateien im Repository ersetzen, fertig. Die App meldet beim Öffnen „Es gibt eine neue Version“.

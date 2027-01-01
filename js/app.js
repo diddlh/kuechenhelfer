@@ -1,6 +1,6 @@
 import * as L from './logic.js';
 import { localStore, cloud, newId } from './store.js';
-import { firebaseConfig, pushKey, helferUrl } from './config.js';
+import { firebaseConfig, pushKey, helferUrl, erinnerungen } from './config.js';
 import { BASICS, RECIPES, TASTES } from './seed.js';
 
 const $ = s => document.querySelector(s);
@@ -323,7 +323,7 @@ function swapEdit(id, key, n) {
 }
 function recForm(id, pre = {}) {
   const r = id ? recipe(id) : { meals: ['a'], servings: 4, ...JSON.parse(ls.get('entwurf') || '{}'), ...pre };
-  form(id ? 'rec' : 'recneu', id ? 'Rezept bearbeiten' : 'Neues Rezept', `${id ? '' : `<section class="card"><label class="f" style="margin:0">Link oder kopierter Text<textarea id="imp" rows="3" placeholder="Aus Instagram, Pinterest oder einer Webseite" style="min-height:80px"></textarea></label><div class="row" style="margin-top:8px">${btn('impPaste', 'Einfügen', 'grow')}${btn('impGo', 'Übernehmen', 'alt', 'style="background:var(--bg)"')}</div><p id="impmsg" class="dim" role="status" style="margin-bottom:0">Oder in der anderen App auf Teilen tippen und Küchenhelfer wählen.</p></section>`}<form data-s="recSave" data-id="${id || ''}" id="recform">
+  form(id ? 'rec' : 'recneu', id ? 'Rezept bearbeiten' : 'Neues Rezept', `${id ? '' : `<section class="card"><label class="f" style="margin:0">Link oder kopierter Text<textarea id="imp" rows="3" placeholder="Aus Instagram, Pinterest oder einer Webseite" style="min-height:80px"></textarea></label><div class="row" style="margin-top:8px">${btn('impPaste', 'Einfügen', 'grow')}${btn('impGo', 'Übernehmen', 'alt', 'style="background:var(--bg)"')}</div>${canRead() ? `<label class="btn alt wide" style="background:var(--bg);display:grid;place-items:center;margin-top:8px;cursor:pointer">Screenshots lesen<input type="file" id="impf" accept="image/*" multiple data-c="impf" class="vh"></label>` : ''}<p id="impmsg" class="dim" role="status" style="margin-bottom:0">Oder in der anderen App auf Teilen tippen und Küchenhelfer wählen.</p></section>`}<form data-s="recSave" data-id="${id || ''}" id="recform">
     <label class="f">Name<input id="rt" name="title" required value="${esc(r.title)}"></label>
     <label class="f">Foto<input type="file" id="rp" accept="image/*" data-c="photo" style="display:block"></label><div id="prev">${r.thumb ? plate(r, 90) : ''}</div>
     <div class="row"><label class="f grow">Dauer in Minuten<input id="rm" name="minutes" type="number" inputmode="numeric" min="1" max="999" value="${esc(r.minutes)}"></label><label class="f grow">Portionen<input id="rs" name="servings" type="number" inputmode="numeric" min="1" max="30" required value="${esc(r.servings)}"></label></div>
@@ -335,22 +335,25 @@ function recForm(id, pre = {}) {
     <div class="row acts"><button class="btn grow">Rezept speichern</button>${id ? btn('recDel', 'Löschen', 'txt', `data-id="${id}"`) : ''}</div></form>`);
   ui.newPhoto = null;
 }
-// Link oder Text übernehmen. Ausgefüllte Felder bleiben stehen.
-async function importText(text) {
+// Link, Text oder Screenshots übernehmen. Ausgefüllte Felder bleiben stehen.
+const canRead = () => store.kind === 'cloud' && !!helferUrl;
+async function importText(text, files = []) {
   const msg = t => { const m = $('#impmsg'); if (m) m.textContent = t; }, set = (i, v) => { const el = $(i); if (el && v && !el.value.trim()) el.value = v; };
   const put = x => { set('#rt', x.title); set('#rm', x.minutes); set('#ri', x.ingredients); set('#ra', x.steps); set('#rl', x.link); if (x.servings) $('#rs').value = x.servings; $('#recform').dispatchEvent(new Event('input', { bubbles: true })); };
-  const a = L.readRecipe(text), insta = /instagram\.com/i.test(a.link), need = () => $('#ri') && !$('#ri').value.trim(); if (!a.link && !a.title) return msg('Hier steht noch nichts zum Übernehmen.');
-  put(a); if (!need()) return msg('Übernommen. Bitte kurz durchsehen.');
-  const hint = insta ? 'Der Link ist gespeichert. Kopiere in Instagram den Beitragstext und füge ihn hier auch ein.' : 'Der Link ist gespeichert. Kopiere die Zutaten von der Seite und füge sie hier auch ein.';
-  if (!a.link || !helferUrl || store.kind !== 'cloud') return msg(a.link ? hint : 'Zutaten waren nicht zu erkennen. Bitte unten eintragen.');
-  msg('Das Rezept wird gelesen …');
+  const a = L.readRecipe(text), insta = /instagram\.com/i.test(text), need = () => $('#ri') && !$('#ri').value.trim(), smart = canRead() && (files.length || a.link || text.length > 60);
+  if (!a.link && !a.title && !files.length) return msg('Hier steht noch nichts zum Übernehmen.');
+  if (!smart || a.ingredients) { put(a); if (!need() && !files.length) return msg('Übernommen. Bitte kurz durchsehen.'); } else put({ link: a.link });
+  const hint = files.length ? 'Auf den Bildern war kein Rezept zu erkennen. Die Zutatenliste muss gut lesbar sein.' : canRead() ? (insta ? 'Instagram gibt den Text nicht her. Mach Screenshots vom Text mit den Zutaten und tippe auf „Screenshots lesen“.' : 'Auf der Seite war kein Rezept zu finden. Mach Screenshots davon und tippe auf „Screenshots lesen“.') : a.link ? 'Der Link ist gespeichert. Kopiere ' + (insta ? 'in Instagram den Beitragstext' : 'die Zutaten von der Seite') + ' und füge ihn hier auch ein.' : 'Zutaten waren nicht zu erkennen. Bitte unten eintragen.';
+  if (!smart) return msg(hint);
+  msg('Das Rezept wird gelesen. Das dauert bis zu einer halben Minute …');
   try {
-    const x = await (await fetch(helferUrl, { method: 'POST', body: JSON.stringify({ hid: ls.get('haushalt'), url: a.link }), signal: AbortSignal.timeout(30000) })).json(); if (!$('#imp')) return; if (x.fehler) throw new Error(x.fehler);
-    const t = x.ingredients ? {} : L.readRecipe(x.text); if ($('#rl').value === a.link && x.link) $('#rl').value = x.link;
-    put({ title: x.title || t.title, minutes: x.minutes || t.minutes, servings: x.servings || t.servings, ingredients: x.ingredients || t.ingredients, steps: x.steps || t.steps });
+    const bilder = []; for (const f of files.slice(0, 4)) bilder.push(await shrink(f, 1600, 1400000));
+    const x = await (await fetch(helferUrl, { method: 'POST', body: JSON.stringify({ hid: ls.get('haushalt'), ausweis: await backend.ausweis(), url: a.link, text: text.length > 60 ? text : '', bilder }), signal: AbortSignal.timeout(90000) })).json(); if (!$('#imp')) return; if (x.fehler) throw new Error(x.fehler);
+    const t = x.ingredients ? {} : L.readRecipe(x.text); if (x.link && $('#rl').value === a.link) $('#rl').value = x.link;
+    put({ title: x.title || t.title || a.title, minutes: x.minutes || t.minutes, servings: x.servings || t.servings, ingredients: x.ingredients || t.ingredients, steps: x.steps || t.steps });
     if (x.foto && !ui.newPhoto) { const f = await (await fetch(x.foto)).blob(), p = { full: await shrink(f, 1200, 700000), thumb: await shrink(f, 280, 30000) }; if ($('#prev')) { ui.newPhoto = p; $('#prev').innerHTML = plate(p, 90); } }
-    msg(need() ? hint : 'Übernommen. Bitte kurz durchsehen.');
-  } catch { msg(hint); }
+    msg(need() ? hint : 'Ausgefüllt. Bitte kurz durchsehen, vor allem die Mengen.');
+  } catch { put(a); msg(need() ? 'Das Lesen hat gerade nicht geklappt. Versuch es gleich noch einmal. ' + (a.link ? 'Der Link bleibt gespeichert.' : '') : 'Übernommen. Bitte kurz durchsehen.'); }
 }
 async function shrink(file, max, limit) {
   const u = URL.createObjectURL(file), im = new Image(); im.src = u;
@@ -387,12 +390,12 @@ function familySheet() {
   open('Unverträglichkeiten', people().map(p => { const rs = (p.rules || []).filter(r => !r.to || r.to >= today()); return `<button type="button" class="go" data-a="person" data-id="${p.id}" data-back="family">${av(p, 40)}<span style="padding:10px 0"><b>${esc(p.name)}</b><br><small>${[p.id === mainCook() ? 'kocht meistens' : '', rs.length ? esc(rs.map(r => L.ruleLabel(r) + period(r)).join(', ')) : 'isst alles'].filter(Boolean).join(', ')}</small></span></button>`; }).join(''));
 }
 // ---------- Erinnerungen ----------
-const canPush = () => store.kind === 'cloud' && pushKey && helferUrl && 'Notification' in window && 'serviceWorker' in navigator;
+const canPush = () => store.kind === 'cloud' && pushKey && erinnerungen && 'Notification' in window && 'serviceWorker' in navigator;
 const pushOn = () => canPush() && Notification.permission === 'granted' && ls.get('push');
 const pushCard = () => canPush() && !pushOn() && Notification.permission !== 'denied' && ls.get('pushSpaeter') !== thisWeek() ? `<section class="card"><b>Soll ich dich an die Häkchen erinnern?</b><p>Nur, wenn dein Eintrag für die nächste Woche fehlt.</p><div class="row">${btn('pushAsk', 'Ja, erinnern', 'grow')}${btn('pushLater', 'Später', 'txt')}</div></section>` : '';
 async function pushSave() { const t = await backend.pushToken(pushKey), id = L.hash(t), old = ls.get('push'); if (old && old !== id) store.del('devices', old); const d = D().devices[id]; if (d?.pid !== me() || d?.token !== t) store.set('devices', id, { pid: me(), token: t, at: Date.now() }); ls.set('push', id); }
 function pushSheet() {
-  const st = store.kind !== 'cloud' ? 'In der Vorschau gibt es keine Erinnerungen. Sie kommen mit der gemeinsamen Datenbank.' : !pushKey || !helferUrl ? 'Der Erinnerungsdienst ist noch nicht eingerichtet. Siehe Anleitung, Schritt 4.' : !canPush() ? 'Dieser Browser kann keine Hinweise anzeigen. Öffne die App in Chrome.' : Notification.permission === 'denied' ? 'Hinweise sind am Handy gesperrt. Lange auf das App-Symbol tippen, dann App-Info und Benachrichtigungen erlauben.' : pushOn() ? 'Auf diesem Handy eingeschaltet.' : 'Auf diesem Handy noch aus.';
+  const st = store.kind !== 'cloud' ? 'In der Vorschau gibt es keine Erinnerungen. Sie kommen mit der gemeinsamen Datenbank.' : !pushKey || !erinnerungen ? 'Der Erinnerungsdienst ist noch nicht eingerichtet. Siehe Anleitung, Schritt 5.' : !canPush() ? 'Dieser Browser kann keine Hinweise anzeigen. Öffne die App in Chrome.' : Notification.permission === 'denied' ? 'Hinweise sind am Handy gesperrt. Lange auf das App-Symbol tippen, dann App-Info und Benachrichtigungen erlauben.' : pushOn() ? 'Auf diesem Handy eingeschaltet.' : 'Auf diesem Handy noch aus.';
   open('Erinnerungen', `<p class="card">${st}</p>${canPush() && Notification.permission !== 'denied' ? pushOn() ? btn('pushOff', 'Ausschalten', 'alt wide') : btn('pushAsk', 'Einschalten', 'wide') : ''}
     <h3>Nur wer noch fehlt, bekommt einen Hinweis</h3><ul class="list"><li><span class="q">Mi, Do</span><span class="t">gegen 17 Uhr</span></li><li><span class="q">Freitag</span><span class="t">gegen 9, 13, 16 und 17 Uhr</span></li><li><span class="q">Fr, 18 Uhr</span><span class="t">Wer kocht, erfährt, wer fehlt</span></li></ul>`);
 }
@@ -569,6 +572,7 @@ const C = {
   cookon: el => { const d = el.dataset.id.split('_')[0]; if (!el.value || el.value <= d) store.merge('plan', el.dataset.id, { cookOn: el.value && el.value < d ? el.value : null }); else toast('Vorkochen geht nur vor dem Essen.'); },
   lock: el => store.merge('plan', el.dataset.id, { locked: el.checked }), maincook: el => store.merge('settings', 'haushalt', { cook: el.value }), whocooks: el => store.merge('plan', el.dataset.id, { cook: el.value || null }),
   shop: el => { const id = el.dataset.id, x = D().shopping[id], done = el.checked ? Date.now() : 0; store.merge('shopping', id, { done }); if (!done) return; const b = rows('basics').find(b => L.keyOf(b.name) === L.keyOf(x.n) && !b.have); if (b) store.merge('basics', b.id, { have: true }); toast(`${x.n} ist im Wagen.`, 'Rückgängig', () => { store.merge('shopping', id, { done: 0 }); if (b) store.merge('basics', b.id, { have: false }); }); },
+  impf: el => { const f = [...el.files]; el.value = ''; if (f.length) importText($('#imp').value, f); },
   basic: el => { if (setBasic(el.dataset.id, el.checked)) toast(`${D().basics[el.dataset.id].name} steht auf der Einkaufsliste.`); },
   photo: async el => { const f = el.files[0]; if (!f) return; try { const p = { full: await shrink(f, 1200, 700000), thumb: await shrink(f, 280, 30000) }; if (!sheet.open) return; ui.newPhoto = p; $('#prev').innerHTML = plate(p, 90); } catch { toast('Dieses Bild lässt sich nicht öffnen. Versuch ein JPG oder einen Screenshot.'); } },
 };
@@ -636,13 +640,19 @@ addEventListener('hashchange', route);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { render(); navigator.serviceWorker?.getRegistration?.().then(r => r?.update()).catch(() => {}); } });
 
 const Q = new URLSearchParams(location.search);
-function shared() { // „Teilen“ aus Instagram, Pinterest oder dem Browser
+async function shared() { // „Teilen“ aus Instagram, Pinterest, Galerie oder dem Browser. sw.js legt den Inhalt ab.
   const all = ['titel', 'text', 'link'].map(k => Q.get(k) || '').filter(Boolean);
-  if (all.length) { ls.set('geteilt', all.join('\n')); history.replaceState(null, '', location.pathname + location.hash); }
+  if (all.length) ls.set('geteilt', all.join('\n'));
+  if (Q.get('geteilt')) { const r = await (await caches.open('geteilt')).match('text'); ls.set('geteilt', (await r?.text()) || ' '); }
+  if (all.length || Q.get('geteilt')) history.replaceState(null, '', location.pathname + location.hash);
   render();
 }
 // Geteiltes wartet, bis die App freigeschaltet ist.
-function takeShare() { const t = ls.get('geteilt'); if (!t || sheet.open) return; ls.set('geteilt', null); ls.set('entwurf', null); recForm(); $('#imp').value = t; importText(t); }
+async function takeShare() {
+  const t = ls.get('geteilt'); if (!t || sheet.open) return; ls.set('geteilt', null); ls.set('entwurf', null);
+  const files = []; try { const c = await caches.open('geteilt'); for (const k of await c.keys()) { if (k.url.includes('bild')) files.push(await (await c.match(k)).blob()); await c.delete(k); } } catch { /* nichts abgelegt */ }
+  recForm(); $('#imp').value = t.trim(); if (files.length && !canRead()) return toast('Screenshots kann die App noch nicht lesen.'); importText(t.trim(), files);
+}
 function login(text = '') {
   frame('Küchenhelfer'); paint(`<div class="empty">${plate({ title: 'curry' })}<h2>Gemeinsam planen, einkaufen, kochen</h2><p>${text || 'Melde dich mit deinem Google-Konto an, damit alle dieselben Listen sehen.'}</p>${btn('signIn', 'Mit Google anmelden')}</div>`, 'login' + text);
 }

@@ -37,6 +37,7 @@ export async function cloud(config, emulator) {
       if (!await fb.isSupported()) throw new Error('nicht unterstützt');
       return fb.getToken(fb.getMessaging(app), { vapidKey: key, serviceWorkerRegistration: await navigator.serviceWorker.ready });
     },
+    ausweis: () => auth.currentUser.getIdToken(),
     signOut: () => fb.signOut(auth),
     async household(uid) { const s = await fb.getDoc(ref('users', uid)); return s.exists() ? s.data().hid : null; },
     async create(uid) {

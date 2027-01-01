@@ -1,6 +1,6 @@
 // Macht die App offline nutzbar. VERSION setzt tools/release.mjs automatisch,
 // dadurch merken die Handys, dass es eine neue Fassung gibt.
-const VERSION = '62d3028472';
+const VERSION = '722098b832';
 const FILES = ['./', 'app.css', 'manifest.webmanifest', 'js/app.js', 'js/logic.js', 'js/store.js', 'js/seed.js', 'js/config.js', 'vendor/firebase.js', 'vendor/schrift.woff2', 'icons/icon.svg', 'icons/icon-192.png'];
 self.addEventListener('install', e => e.waitUntil(caches.open('kh-' + VERSION).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' }))))));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('kh-') && k !== 'kh-' + VERSION).map(k => caches.delete(k)))).then(() => self.clients.claim())));
@@ -18,6 +18,14 @@ self.addEventListener('notificationclick', e => {
 });
 self.addEventListener('fetch', e => {
   const u = new URL(e.request.url);
+  // Teilen aus anderen Apps: kurz ablegen, dann die App öffnen
+  if (e.request.method === 'POST' && u.href.split('?')[0] === self.registration.scope) return e.respondWith((async () => {
+    const f = await e.request.formData(), c = await caches.open('geteilt');
+    for (const k of await c.keys()) await c.delete(k);
+    await c.put('text', new Response(['titel', 'text', 'link'].map(k => f.get(k)).filter(Boolean).join('\n')));
+    const b = f.getAll('bilder').filter(x => x.size).slice(0, 4); for (let i = 0; i < b.length; i++) await c.put('bild' + i, new Response(b[i]));
+    return Response.redirect('./?geteilt=1', 303);
+  })());
   if (e.request.method !== 'GET' || u.origin !== location.origin || !u.href.startsWith(self.registration.scope)) return;
   const key = e.request.mode === 'navigate' ? './' : e.request;
   e.respondWith(caches.open('kh-' + VERSION).then(c => c.match(key)).then(r => r || fetch(e.request)));

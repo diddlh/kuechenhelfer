@@ -11,5 +11,7 @@ export const firebaseConfig = {
 };
 // Für Erinnerungen: Projekteinstellungen > Cloud Messaging > Web-Push-Zertifikate > Schlüsselpaar (öffentlicher Schlüssel).
 export const pushKey = 'BGY8kGp6m-dhNx_nLsP_4TtEkWpEsizhD4wYGKB-GOGcTqd5twBfMGM0zXPo73jqLPzKAy5dxMZSCGykJaq3-mg';
+// Erst auf true stellen, wenn der Zeitplan in helfer/Code.gs läuft (Funktion einrichten).
+export const erinnerungen = false;
 // Liest Rezepte aus Links: Adresse der Web-App aus helfer/Code.gs, beginnt mit https://script.google.com/macros/s/
 export const helferUrl = '';
