@@ -1,6 +1,6 @@
 import * as L from './logic.js';
 import { localStore, cloud, newId } from './store.js';
-import { firebaseConfig, pushKey, helferUrl, erinnerungen } from './config.js';
+import { firebaseConfig, pushKey, helferUrl, erinnerungen, testphase } from './config.js';
 import { BASICS, RECIPES, TASTES } from './seed.js';
 
 const $ = s => document.querySelector(s);
@@ -102,7 +102,7 @@ let toastT;
 const toastEl = $('#toast');
 // Ein offenes Fenster liegt über allem. Hinweise müssen deshalb hinein, sonst sieht und trifft man sie nicht.
 // Nur „neue Version“ wartet dahinter, bis das Fenster zu ist.
-function placeToast() { const host = sheet.open && !toastEl.dataset.wartet ? sheet : document.body; if (toastEl.parentNode !== host) host.append(toastEl); }
+function placeToast() { const host = toastEl.dataset.wartet ? document.body : rueck.open ? rueck : sheet.open ? sheet : document.body; if (toastEl.parentNode !== host) host.append(toastEl); }
 function toast(text, label, fn, wartet = '') {
   const t = toastEl; t.dataset.wartet = wartet; placeToast(); t.innerHTML = '<span></span>'; t.firstChild.textContent = text;
   if (label) { const b = document.createElement('button'); b.textContent = label; b.onclick = () => { t.className = ''; fn(); }; t.append(b); }
@@ -246,9 +246,9 @@ function saveCheck(on) {
 // ---------- Fenster ----------
 const sheet = $('#sheet');
 function open(title, html, cls = '') {
-  sheet.className = cls; ui.dirty = false; document.body.append(toastEl);
-  sheet.innerHTML = `<div class="in"><div class="hd">${ui.up ? `<button type="button" class="x" data-a="close" aria-label="Zurück">${svg('back')}</button>` : ''}<h2 id="sheet-t">${esc(title)}</h2>${ui.form || cls || !store || !me() ? '' : `<button type="button" class="x" data-a="feedback" aria-label="Feedback zu diesem Fenster">${svg('fb')}</button>`}${ui.up ? '' : `<button type="button" class="x" data-a="close" aria-label="Schließen">${svg('x')}</button>`}</div>${html}</div>`;
-  if (!sheet.open) { sheet.showModal(); } placeToast(); sheet.scrollTop = 0;
+  sheet.className = cls; ui.dirty = false; document.body.append(toastEl, bubble);
+  sheet.innerHTML = `<div class="in"><div class="hd">${ui.up ? `<button type="button" class="x" data-a="close" aria-label="Zurück">${svg('back')}</button>` : ''}<h2 id="sheet-t">${esc(title)}</h2>${testphase || ui.form || cls || !store || !me() ? '' : `<button type="button" class="x" data-a="feedback" aria-label="Feedback zu diesem Fenster">${svg('fb')}</button>`}${ui.up ? '' : `<button type="button" class="x" data-a="close" aria-label="Schließen">${svg('x')}</button>`}</div>${html}</div>`;
+  if (!sheet.open) { sheet.showModal(); } placeToast(); placeBubble(); sheet.scrollTop = 0;
 }
 const close = () => sheet.open && sheet.close();
 // Fenster, die aus einem anderen heraus aufgehen, führen auch dorthin zurück, mit derselben Stelle auf der Seite.
@@ -256,17 +256,41 @@ const parent = () => { if (!sheet.open || !ui.view) return null; const v = ui.vi
 const leave = () => { const f = ui.up; if (!f) return close(); ui.wake?.release?.().catch(() => {}); ui.wake = null; f(); };
 sheet.addEventListener('click', e => { if (e.target === sheet && !ui.form) close(); });
 // Ungespeichertes geht nicht still verloren. Ein neues Rezept bleibt ohnehin als Entwurf stehen.
-const GUARD = ['rec', 'person', 'swapedit', 'shop', 'fb'];
+const GUARD = ['rec', 'person', 'swapedit', 'shop'];
 const touched = () => { if (GUARD.includes(ui.form)) ui.dirty = true; };
 for (const t of ['input', 'change']) sheet.addEventListener(t, touched);
 sheet.addEventListener('cancel', e => { if (e.target !== sheet || (!ui.dirty && !ui.up)) return; e.preventDefault(); if (ui.dirty) sure(leave); else leave(); });
+// Feedback liegt als eigenes Fenster obenauf. Was darunter offen ist, bleibt unberührt.
+const rueck = $('#rueck'), bubble = $('#fbf');
+rueck.addEventListener('close', () => { ui.fbText = $('#fbq')?.value || ''; placeToast(); rueck.innerHTML = ''; });
+rueck.addEventListener('click', e => { if (e.target === rueck) rueck.close(); });
+bubble.innerHTML = svg('fb') + '<span>Feedback</span>';
+// Der schwebende Knopf lässt sich verschieben und rastet links oder rechts ein.
+function placeBubble() {
+  const host = sheet.open ? sheet : document.body; if (bubble.parentNode !== host) host.append(bubble);
+  bubble.hidden = !testphase || !store || (store.kind === 'cloud' && !store.ready) || !me() || !!$('main .check');
+  const p = JSON.parse(ls.get('fbpos') || '{"l":true,"y":0.76}'), free = sheet.open ? sheet.getBoundingClientRect().top : 0;
+  // Über kleinen Fenstern ist Platz, dort verdeckt er nichts
+  bubble.style.top = free >= 84 ? free - 76 + 'px' : `clamp(76px, ${p.y * 100}dvh, calc(100dvh - 150px))`; bubble.style.left = p.l ? '12px' : 'auto'; bubble.style.right = p.l ? 'auto' : '12px';
+}
+let bd = null;
+bubble.addEventListener('pointerdown', e => { const r = bubble.getBoundingClientRect(); bd = { x: e.clientX, y: e.clientY, dx: e.clientX - r.left, dy: e.clientY - r.top, on: false }; bubble.setPointerCapture(e.pointerId); });
+bubble.addEventListener('pointermove', e => {
+  if (!bd || (!bd.on && Math.hypot(e.clientX - bd.x, e.clientY - bd.y) < 8)) return;
+  bd.on = true; bubble.style.right = 'auto'; bubble.style.left = e.clientX - bd.dx + 'px'; bubble.style.top = e.clientY - bd.dy + 'px';
+});
+for (const t of ['pointerup', 'pointercancel']) bubble.addEventListener(t, e => {
+  if (bd?.on) { ls.set('fbpos', JSON.stringify({ l: e.clientX < innerWidth / 2, y: Math.max(0, Math.min(1, (e.clientY - bd.dy) / innerHeight)) })); placeBubble(); bubble.dataset.moved = 1; setTimeout(() => delete bubble.dataset.moved, 50); }
+  bd = null;
+});
+bubble.addEventListener('click', e => { if (bubble.dataset.moved) e.stopPropagation(); });
 const frage = $('#frage');
 function sure(fn) {
   frage.innerHTML = `<div class="in"><div class="hd"><h2 id="frage-t">Änderungen verwerfen?</h2></div><p>Du hast noch nicht gespeichert.</p><div class="row acts"><button type="button" class="btn grow" autofocus>Weiter bearbeiten</button><button type="button" class="btn alt">Verwerfen</button></div></div>`;
   const [stay, drop] = frage.querySelectorAll('button'); stay.onclick = () => frage.close(); drop.onclick = () => { frage.close(); fn(); };
   if (!frage.open) frage.showModal();
 }
-sheet.addEventListener('close', () => { placeToast(); sheet.innerHTML = ''; ui.form = null; ui.view = null; ui.up = null; ui.wake?.release?.().catch(() => {}); ui.wake = null; render(); });
+sheet.addEventListener('close', () => { placeToast(); placeBubble(); sheet.innerHTML = ''; ui.form = null; ui.view = null; ui.up = null; ui.wake?.release?.().catch(() => {}); ui.wake = null; render(); });
 // Nicht neu zeichnen, wenn jemand gerade tippt: nur reine Anzeigefenster auffrischen.
 const refresh = () => { if (sheet.open && ui.view && !ui.form) { const y = sheet.scrollTop; ui.view(); sheet.scrollTop = y; } };
 const show = (fn, up = parent()) => { ui.up = up; ui.form = null; ui.view = fn; fn(); };
@@ -455,8 +479,9 @@ function planSet() {
 const KIND = ['Gefällt mir', 'Verwirrend', 'Fehler', 'Wunsch'];
 function fbSheet(where) {
   const l = rows('feedback').filter(f => f.by === me()).sort((a, b) => !!a.done - !!b.done || b.at - a.at); if (where) ui.fbPage = where;
-  form('fb', 'Dein Feedback', `<form data-s="fbAdd"><p class="dim" style="margin-top:0">Zu: ${esc(ui.fbPage || 'App')}</p><div class="tri">${KIND.map((k, i) => `<button type="button" data-a="fbKind" data-v="${k}" aria-pressed="${i === 1}">${k}</button>`).join('')}</div><textarea id="fbq" aria-label="Dein Feedback" placeholder="Ein Satz reicht." required style="margin-top:10px"></textarea><button class="btn wide" style="margin-top:8px">Absenden</button></form>
-    ${l.length ? `<h3>Von dir</h3><ul class="list">${l.slice(0, 8).map(f => `<li><span class="t">${esc(f.text)}<br><small>${esc([f.kind, f.page].filter(Boolean).join(', '))}</small></span>${f.done ? '<span class="tag ok">Erledigt</span>' : ''}</li>`).join('')}</ul>` : ''}`);
+  rueck.innerHTML = `<div class="in"><div class="hd"><h2 id="rueck-t">Dein Feedback</h2><button type="button" class="x" data-a="fbClose" aria-label="Schließen">${svg('x')}</button></div><form data-s="fbAdd"><p class="dim" style="margin-top:0">Zu: ${esc(ui.fbPage || 'App')}</p><div class="tri">${KIND.map((k, i) => `<button type="button" data-a="fbKind" data-v="${k}" aria-pressed="${i === 1}">${k}</button>`).join('')}</div><textarea id="fbq" aria-label="Dein Feedback" placeholder="Ein Satz reicht." required style="margin-top:10px">${esc(ui.fbText)}</textarea><button class="btn wide" style="margin-top:8px">Absenden</button></form>
+    ${l.length ? `<h3>Von dir</h3><ul class="list">${l.slice(0, 8).map(f => `<li><span class="t">${esc(f.text)}<br><small>${esc([f.kind, f.page].filter(Boolean).join(', '))}</small></span>${f.done ? '<span class="tag ok">Erledigt</span>' : ''}</li>`).join('')}</ul>` : ''}</div>`;
+  if (!rueck.open) rueck.showModal(); placeToast(); rueck.scrollTop = 0;
 }
 function basicsSheet() {
   const b = rows('basics').sort((x, y) => x.name.localeCompare(y.name, 'de'));
@@ -498,7 +523,7 @@ const nav = t => { close(); location.hash = t; };
 
 // ---------- Aktionen ----------
 const A = {
-  close: () => ui.dirty ? sure(leave) : leave(), yes() { const f = ui.yes; close(); f(); }, tab: d => { if (checkWeek) return leaveCheck(() => { if (history.state?.check) return history.back(); checkWeek = null; draft = null; render(); }); draft = null; if (location.hash === '#' + d.v) { tab = d.v; render(); } else location.hash = d.v; }, who: whoAmI, menu: () => nav('einstellungen'), family: () => show(familySheet), planSet: () => show(planSet), feedback: () => fbSheet(sheet.open && !ui.form && !sheet.classList.contains('cook') ? 'Fenster ' + $('#sheet-t').textContent : $('#top h1').textContent), fbKind: (d, el) => document.querySelectorAll('[data-a=fbKind]').forEach(b => b.setAttribute('aria-pressed', b === el)),
+  close: () => ui.dirty ? sure(leave) : leave(), yes() { const f = ui.yes; close(); f(); }, tab: d => { if (checkWeek) return leaveCheck(() => { if (history.state?.check) return history.back(); checkWeek = null; draft = null; render(); }); draft = null; if (location.hash === '#' + d.v) { tab = d.v; render(); } else location.hash = d.v; }, who: whoAmI, menu: () => nav('einstellungen'), family: () => show(familySheet), planSet: () => show(planSet), feedback: () => fbSheet(sheet.open ? 'Fenster ' + $('#sheet-t').textContent + (sheet.classList.contains('cook') ? ', beim Kochen' : '') : $('#top h1').textContent), fbClose: () => rueck.close(), fbKind: (d, el) => document.querySelectorAll('[data-a=fbKind]').forEach(b => b.setAttribute('aria-pressed', b === el)),
   iam: d => { ls.set('ich', d.id); if (pushOn()) pushSave().catch(() => {}); ls.set('ansicht', null); draft = null; checkWeek = null; close(); tab = home(); location.hash = tab; render(); },
   ansicht: d => { ls.set('ansicht', d.v); tab = home(); nav(tab); render(); },
   check: d => leaveCheck(() => { close(); $('#toast').className = ''; if (!checkWeek && !history.state?.check) history.pushState({ check: 1 }, ''); checkWeek = d.w; draft = null; render(); $('#main').scrollTop = 0; }),
@@ -610,7 +635,7 @@ const S = {
   shopPlanSave(f) { const pick = f.getAll('i').map(i => ui.shopList[i]); pick.forEach(x => addShop(x, 'plan')); ui.shopSlots.forEach(id => store.merge('plan', id, { shopped: true })); close(); toast(`${pick.length} Zutaten auf der Einkaufsliste.`); },
   basicAdd() { const v = $('#bq').value.trim(); if (v) { store.set('basics', newId(), { name: v, have: true }); $('#bq').value = ''; } },
   wishAdd() { const v = $('#wishq').value.trim(); if (!v) return; $('#wishq').value = ''; store.set('wishes', newId(), { text: v, by: me(), at: Date.now() }); },
-  fbAdd() { const v = $('#fbq').value.trim(); if (!v) return; store.set('feedback', newId(), { text: v, kind: $('[data-a=fbKind][aria-pressed=true]')?.dataset.v || '', page: ui.fbPage || '', by: me(), at: Date.now(), done: false }); toast('Danke, ist gespeichert.'); fbSheet(); },
+  fbAdd() { const v = $('#fbq').value.trim(); if (!v) return; store.set('feedback', newId(), { text: v, kind: $('[data-a=fbKind][aria-pressed=true]')?.dataset.v || '', page: ui.fbPage || '', by: me(), at: Date.now(), done: false }); ui.fbText = ''; toast('Danke, ist gespeichert.'); document.body.append(toastEl); fbSheet(); },
   slotText(f, d) { const v = $('#slott').value.trim(); if (!v) return; const old = D().plan[d.id]; store.set('plan', d.id, { ...keepCook(d.id), text: v }); changed(old); A.day({ d: d.id.slice(0, 10) }); },
   setup1(f, d, el) {
     const l = [...el.querySelectorAll('.setup')].map(r => ({ n: r.querySelector('input').value.trim(), cook: r.querySelector('button').getAttribute('aria-pressed') === 'true' })).filter(x => x.n);
@@ -672,7 +697,7 @@ function paint(html, key = tab) {
   });
 }
 function frame(title, sub = '', mode = '') {
-  const p = mode && person(me()), fb = p ? `<button type="button" class="fbb" data-a="feedback">${svg('fb')}<span>Feedback</span></button>` : '';
+  const p = mode && person(me()), fb = p && (!testphase || mode === 'gate' || mode === 'check') ? `<button type="button" class="fbb" data-a="feedback">${svg('fb')}<span>Feedback</span></button>` : '';
   const h = `${mode === 'check' || mode === 'sub' ? `<button type="button" class="x" data-a="tab" data-v="${mode === 'sub' ? SUB[tab] || home() : tab}" aria-label="Zurück">${svg('back')}</button>` : ''}<div><h1>${title}</h1>${sub ? `<p>${sub}</p>` : ''}</div>${fb}${p && mode !== 'check' && mode !== 'sub' ? `<button type="button" class="av" style="--c:${color(p)}" data-a="${mode === 'gate' ? 'who' : 'menu'}" aria-label="${esc(p.name)}, Menü">${esc(p.name[0].toUpperCase())}</button>` : ''}`;
   const n = mode === 'app' || mode === 'sub' ? TABS[isCook() ? 'koch' : 'esser'].map(([k, t]) => `<button type="button" data-a="tab" data-v="${k}" ${k === tab ? 'aria-current="page"' : ''}><span>${svg(k)}</span>${t}</button>`).join('') : '';
   if (shell === h + n) return; shell = h + n; $('#top').innerHTML = h; $('#nav').innerHTML = n; $('#nav').style.display = n ? '' : 'none';
@@ -688,7 +713,7 @@ function paintTheme() { // Farbwelt für alle, hell oder dunkel nur für dieses 
 }
 function render() {
   if (!store || drag) return;
-  paintTheme();
+  paintTheme(); queueMicrotask(placeBubble);
   if (store.kind === 'cloud' && !store.ready) { frame('Küchenhelfer'); return paint(`<p class="wait">${slow ? 'Keine Verbindung. Sobald Netz da ist, geht es weiter.' : 'Eure Daten werden geladen …'}</p>`, 'wait'); }
   if (!people().length) return setup();
   if (!me()) { frame('Küchenhelfer'); paint('', 'who'); if (!sheet.open) whoAmI(); return; }
