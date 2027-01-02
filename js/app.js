@@ -357,22 +357,33 @@ function recForm(id, pre = {}) {
 // Link, Text oder Screenshots übernehmen. Ausgefüllte Felder bleiben stehen.
 const canRead = () => store.kind === 'cloud' && !!helferUrl;
 async function importText(text, files = []) {
-  const msg = t => { const m = $('#impmsg'); if (m) m.textContent = t; }, set = (i, v) => { const el = $(i); if (el && v && !el.value.trim()) el.value = v; };
+  const msg = (t, k = '') => { const m = $('#impmsg'); if (m) { m.textContent = t; m.className = k || 'dim'; m.scrollIntoView({ block: 'nearest' }); } }, set = (i, v) => { const el = $(i); if (el && v && !el.value.trim()) el.value = v; };
   const put = x => { set('#rt', x.title); set('#rm', x.minutes); set('#ri', x.ingredients); set('#ra', x.steps); set('#rl', x.link); if (x.servings) $('#rs').value = x.servings; $('#recform').dispatchEvent(new Event('input', { bubbles: true })); };
   const a = L.readRecipe(text), insta = /instagram\.com/i.test(text), need = () => $('#ri') && !$('#ri').value.trim(), smart = canRead() && (files.length || a.link || text.length > 60);
   if (!a.link && !a.title && !files.length) return msg('Hier steht noch nichts zum Übernehmen.');
+  // Anderer Link, anderes Rezept: Reste eines alten Entwurfs nicht vermischen
+  if (a.link && $('#rl').value.trim() && $('#rl').value.trim() !== a.link) { for (const i of ['#rt', '#rm', '#ri', '#ra', '#rl']) $(i).value = ''; ui.newPhoto = null; $('#prev').innerHTML = ''; }
   if (!smart || a.ingredients) { put(a); if (!need() && !files.length) return msg('Übernommen. Bitte kurz durchsehen.'); } else put({ link: a.link });
   const hint = files.length ? 'Auf den Bildern war kein Rezept zu erkennen. Die Zutatenliste muss gut lesbar sein.' : canRead() ? (insta ? 'Instagram gibt den Text nicht her. Mach Screenshots vom Text mit den Zutaten und tippe auf „Screenshots lesen“.' : 'Auf der Seite war kein Rezept zu finden. Mach Screenshots davon und tippe auf „Screenshots lesen“.') : a.link ? 'Der Link ist gespeichert. Kopiere ' + (insta ? 'in Instagram den Beitragstext' : 'die Zutaten von der Seite') + ' und füge ihn hier auch ein.' : 'Zutaten waren nicht zu erkennen. Bitte unten eintragen.';
   if (!smart) return msg(hint);
-  msg('Das Rezept wird gelesen. Das dauert bis zu einer halben Minute …');
+  const box = $('#imp'), here = () => $('#imp') === box && sheet.open, stop = new AbortController(), ready = busy(files.length ? 'Ich lese deine Screenshots' : 'Ich lese das Rezept', () => stop.abort());
+  msg(''); // here: Wurde das Fenster inzwischen geschlossen, darf nichts in ein anderes Formular laufen
   try {
     const bilder = []; for (const f of files.slice(0, 4)) bilder.push(await shrink(f, 1600, 1400000));
-    const x = await (await fetch(helferUrl, { method: 'POST', body: JSON.stringify({ hid: ls.get('haushalt'), ausweis: await backend.ausweis(), url: a.link, text: text.length > 60 ? text : '', bilder }), signal: AbortSignal.timeout(90000) })).json(); if (!$('#imp')) return; if (x.fehler) throw new Error(x.fehler);
+    const x = await (await fetch(helferUrl, { method: 'POST', body: JSON.stringify({ hid: ls.get('haushalt'), ausweis: await backend.ausweis(), url: a.link, text: text.length > 60 ? text : '', bilder }), signal: AbortSignal.any([stop.signal, AbortSignal.timeout(90000)]) })).json(); if (!here()) return; if (x.fehler) throw new Error(x.fehler);
     const t = x.ingredients ? {} : L.readRecipe(x.text); if (x.link && $('#rl').value === a.link) $('#rl').value = x.link;
     put({ title: x.title || t.title || a.title, minutes: x.minutes || t.minutes, servings: x.servings || t.servings, ingredients: x.ingredients || t.ingredients, steps: x.steps || t.steps });
-    if (x.foto && !ui.newPhoto) { const f = await (await fetch(x.foto)).blob(), p = { full: await shrink(f, 1200, 700000), thumb: await shrink(f, 280, 30000) }; if ($('#prev')) { ui.newPhoto = p; $('#prev').innerHTML = plate(p, 90); } }
-    msg(need() ? hint : 'Ausgefüllt. Bitte kurz durchsehen, vor allem die Mengen.');
-  } catch { put(a); msg(need() ? 'Das Lesen hat gerade nicht geklappt. Versuch es gleich noch einmal. ' + (a.link ? 'Der Link bleibt gespeichert.' : '') : 'Übernommen. Bitte kurz durchsehen.'); }
+    if (x.foto && !ui.newPhoto) { const f = await (await fetch(x.foto, { signal: stop.signal })).blob(), p = { full: await shrink(f, 1200, 700000), thumb: await shrink(f, 280, 30000) }; if (here()) { ui.newPhoto = p; $('#prev').innerHTML = plate(p, 90); } }
+    if (here()) msg(need() ? hint : 'Ausgefüllt. Bitte kurz durchsehen, vor allem die Mengen.', need() ? 'note warn' : 'note');
+  } catch { if (!here()) return; put(a); msg(stop.signal.aborted ? 'Abgebrochen. Was schon da ist, bleibt stehen.' : need() ? 'Das Lesen hat gerade nicht geklappt. Versuch es gleich noch einmal. ' + (a.link ? 'Der Link bleibt gespeichert.' : '') : 'Übernommen. Bitte kurz durchsehen.', 'note warn'); } finally { ready(); }
+}
+// Großer Arbeitskreis über dem ganzen Bildschirm. Gibt die Funktion zum Beenden zurück.
+function busy(title, onStop) {
+  const el = document.createElement('div'), t0 = Date.now(), rest = [...sheet.children]; el.className = 'busy'; el.setAttribute('role', 'alertdialog'); el.setAttribute('aria-label', title);
+  el.innerHTML = `<div class="ring"><i></i>${svg('rezepte')}</div><h2>${title}</h2><p id="busyt">Bitte kurz warten</p><div class="bar"><i></i></div><button type="button" class="btn alt">Abbrechen</button>`;
+  el.querySelector('button').onclick = onStop; rest.forEach(x => { x.inert = true; }); sheet.append(el); el.querySelector('button').focus({ preventScroll: true });
+  const iv = setInterval(() => { const s = Math.round((Date.now() - t0) / 1000); el.querySelector('#busyt').textContent = s < 8 ? 'Bitte kurz warten' : s < 30 ? 'Zutaten und Schritte werden herausgesucht' : 'Dauert heute etwas länger, ich bin noch dran'; }, 1000);
+  return () => { clearInterval(iv); el.remove(); rest.forEach(x => { x.inert = false; }); };
 }
 async function shrink(file, max, limit) {
   const u = URL.createObjectURL(file), im = new Image(); im.src = u;
