@@ -272,7 +272,7 @@ function daySheet(d) {
   open(`${d === today() ? 'Heute' : dayName(d)}, ${fmt(d)}`, (L.holiday(d) ? `<p class="dim" style="margin-top:0">${L.holiday(d)}</p>` : '') + MS.map(m => {
     const id = L.slotId(d, m), ps = inList(d, m), r = dish(d, m), e = D().plan[id] || {}, c = cook(d, m), mine = isMine(d, m), hot = needCook(d, m), g = guests(id);
     const o = (v, t, on) => `<button type="button" class="opt" data-a="cookSet" data-id="${id}" data-v="${v}" aria-pressed="${on}"><span><b>${t}</b></span>${on ? svg('ok') : ''}</button>`;
-    return `<section class="card" ${hot ? 'style="background:var(--warm);color:var(--wi)"' : ''}><div class="row"><h2 class="grow">${MN[m]}</h2><button type="button" class="btn ${mine ? '' : 'alt'}" style="min-height:44px;${mine ? '' : 'background:var(--bg)'}" data-a="mine" data-d="${d}" data-m="${m}" aria-pressed="${mine}">${mine ? 'Ich bin dabei' : 'Bin nicht dabei'}</button></div>
+    return `<section class="card" ${hot ? 'style="background:var(--warm);color:var(--wi)"' : ''}><div class="row"><h2 class="grow">${MN[m]}</h2><button type="button" class="sw" role="switch" data-a="mine" data-d="${d}" data-m="${m}" aria-checked="${mine}" aria-label="${MN[m]}: Ich esse mit">Ich esse mit<i></i></button></div>
       ${ps.length || g ? `${r ? `<button type="button" class="today" style="margin-top:12px" data-a="rec" data-id="${r.id}" data-slot="${id}">${plate(r, 64)}<span><b>${esc(r.title)}</b><br><small>${k ? fitText(r, table(d, m), d) : esc(forMe(r, d, m))}</small></span></button>` : `<p>${esc(dishName(d, m) || 'Noch kein Gericht')}</p>`}
       <div class="row" style="margin-top:10px"><span class="by grow">${hot ? `<b>${cookText(d, m)}</b>` : m === 'f' && !e.cook ? '' : av(person(c)) + cookText(d, m)}</span><span class="avs">${ps.map(p => av(p, 26)).join('')}${g ? `<span class="tag" style="margin:0">+${g}</span>` : ''}</span></div>
       ${Object.entries(e.self || {}).filter(([p, v]) => v && ps.some(x => x.id === p)).map(([p]) => `<small>${esc(name(p))} ${p === me() ? 'kochst' : 'kocht'} nur für sich${p === me() ? ' selbst' : ''}</small><br>`).join('').replace('für sich selbst', 'für dich')}
@@ -526,14 +526,17 @@ const A = {
   }),
   ruleAdd: () => { readRules(); ui.rules.push({ id: $('#radd').value, from: '', to: '', word: '' }); drawRules(); touched(); }, ruleDel: d => { readRules(); ui.rules.splice(+d.i, 1); drawRules(); touched(); },
   shopEdit: d => { const x = D().shopping[d.id]; form('shop', x.n, `<form data-s="shopSave" data-id="${d.id}"><label class="f">Artikel mit Menge<input id="sn" name="n" required value="${esc([x.q != null ? L.fmtQty(x.q, x.u) : '', x.n].filter(Boolean).join(' '))}"></label><label class="f">Notiz<input id="sz" name="note" value="${esc(x.note)}" placeholder="z. B. die große Packung"></label><label class="f">Abteilung<select id="sd" name="dept">${L.DEPTS.map((t, i) => `<option value="${i}" ${i === x.dept ? 'selected' : ''}>${t}</option>`).join('')}</select></label><p class="dim">Eingetragen von ${esc(name(x.by))}</p><div class="row acts"><button class="btn grow">Speichern</button>${btn('shopDel', 'Löschen', 'txt', `data-id="${d.id}"`)}</div></form>`); },
-  shopDel: d => { store.del('shopping', d.id); close(); }, shopClear: () => rows('shopping').filter(x => x.done).forEach(x => store.del('shopping', x.id)),
+  shopDel: d => { store.del('shopping', d.id); close(); }, shopClear: () => {
+    const old = Object.entries(D().shopping).filter(([, x]) => x.done); old.forEach(([id]) => store.del('shopping', id));
+    toast(`${old.length} Artikel entfernt.`, 'Rückgängig', () => old.forEach(([id, x]) => store.set('shopping', id, x)));
+  },
   shopPlan: () => { ui.shopWeek = null; show(basicsFirst); }, shopWeekGo: () => shopPlanSheet(), basT: d => setBasic(d.id, !D().basics[d.id].have), shopWeek: d => { ui.shopWeek = d.w; shopPlanSheet(); }, basics: () => show(basicsSheet),
   basicSeed: () => BASICS.forEach(n => store.set('basics', newId(), { name: n, have: true })), basicDel: d => store.del('basics', d.id),
   fbDone: d => { store.merge('feedback', d.id, { done: !D().feedback[d.id].done }); },
   fbCopy: () => { const l = rows('feedback').filter(f => !f.done); copy(`Feedback zum Küchenhelfer, ${fmt(today())}\n${fbShort(l)}\n${groupFb(l).map(([pg, x]) => `\n${pg}\n${x.map(f => `- ${f.kind ? f.kind + ': ' : ''}${f.text} (${D().people[f.by]?.name || 'Jemand'})`).join('\n')}`).join('\n')}`, 'Zusammenfassung kopiert.'); },
   backup: () => copy(JSON.stringify(D(), (k, v) => k === 'thumb' ? undefined : v), 'Daten kopiert.'),
   invite: async () => { const url = inviteUrl(); if (navigator.share) { try { await navigator.share({ title: 'Küchenhelfer', text: 'Komm in unsere Küche:', url }); return; } catch (e) { if (e.name === 'AbortError') return; } } copy(url, 'Einladungslink kopiert. Gib ihn nur der Familie.'); },
-  signOut: async () => { if (ls.get('push')) { store.del('devices', ls.get('push')); ls.set('push', null); } store.close?.(); store = null; ls.set('haushalt', null); await backend.signOut(); },
+  signOut: async () => { if (ls.get('push')) { store.del('devices', ls.get('push')); ls.set('push', null); } store.close?.(); store = null; checkNet(); ls.set('haushalt', null); await backend.signOut(); },
   signIn: async () => { try { await backend.signIn(); } catch (e) { if (!/popup-closed|cancelled/.test(e.code)) toast('Anmelden hat nicht geklappt: ' + e.code); } },
   setupCook: (d, el) => { document.querySelectorAll('[data-a=setupCook]').forEach(b => b.setAttribute('aria-pressed', b === el)); },
   chip: (d, el) => el.setAttribute('aria-pressed', el.getAttribute('aria-pressed') !== 'true'),
@@ -659,8 +662,16 @@ function render() {
   if (!(tab in SUB) && !TABS[isCook() ? 'koch' : 'esser'].some(([k]) => k === tab)) tab = home();
   frame(TITLE[tab], tab === 'woche' ? `${dayName(today())}, ${fmt(today())}` : tab === 'plan' ? weekName(planWeek ??= L.weekday(today()) >= 4 ? nextWeek() : thisWeek()) : '', tab in SUB ? 'sub' : 'app'); paint(views[tab]()); setTimeout(takeShare);
 }
+// Ohne Netz bleibt alles benutzbar, Firebase reicht Änderungen nach. Schwacher Empfang zählt erst nach ein paar Sekunden.
+let off = false, offT = 0;
+function checkNet() {
+  const gone = store?.kind === 'cloud' && store.ready && (!navigator.onLine || !store.online);
+  const set = v => { clearTimeout(offT); offT = 0; if (off !== v) { off = v; $('#netz').textContent = v ? 'Offline. Änderungen werden später abgeglichen.' : ''; } };
+  if (!gone) set(false); else if (!navigator.onLine) set(true); else if (!off && !offT) offT = setTimeout(() => set(true), 8000);
+}
+for (const t of ['online', 'offline']) addEventListener(t, checkNet);
 let queued;
-const onChange = () => { if (queued) return; queued = requestAnimationFrame(() => { queued = 0; render(); refresh(); }); };
+const onChange = () => { if (queued) return; queued = requestAnimationFrame(() => { queued = 0; checkNet(); render(); refresh(); }); };
 function route() { const h = location.hash.slice(1); if (TITLE[h]) { tab = h; checkWeek = null; const o = isCook() ? 'esser' : 'koch'; if (!(h in SUB) && store && people().length && me() && !TABS[isCook() ? 'koch' : 'esser'].some(([k]) => k === h)) ls.set('ansicht', o); } $('#toast').className = ''; render(); }
 addEventListener('hashchange', route);
 // „Zurück“ am Handy schließt die Häkchen und führt dorthin, wo man herkam.

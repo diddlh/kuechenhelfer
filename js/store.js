@@ -58,9 +58,9 @@ export async function cloud(config, emulator) {
         for (const ch of s.docChanges()) { if (ch.type === 'removed') delete data[c][ch.doc.id]; else data[c][ch.doc.id] = ch.doc.data(); }
         // Ein leerer Zwischenspeicher heißt noch nicht, dass es keine Daten gibt.
         if (!s.metadata.fromCache || !s.empty) waiting.delete(c);
-        if (!s.metadata.fromCache) store.online = true;
+        const was = store.online; store.online = !s.metadata.fromCache; // wechselt auch, wenn die Verbindung abreißt
         store.ready = !waiting.has('people') && (!waiting.has('checks') || !Object.keys(data.people).length);
-        if (s.docChanges().length || !s.metadata.fromCache) onChange();
+        if (s.docChanges().length || !s.metadata.fromCache || was !== store.online) onChange();
       }, fail));
       // Sofort sichtbar, gespeichert wird im Hintergrund. Ohne Netz wird nachgereicht.
       const store = {
