@@ -62,7 +62,7 @@ const I = {
   woche: '<rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 10h16M8 3v4M16 3v4"/>', lust: '<path d="M12 20s-7.500-4.600-7.500-10.200A4.300 4.300 0 0 1 12 7.200a4.300 4.300 0 0 1 7.500 2.600C19.500 15.400 12 20 12 20z"/>',
   einkauf: '<path d="M5 8h14l-1 12H6z"/><path d="M9 8a3 3 0 0 1 6 0"/>', rezepte: '<path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z"/><path d="M5 17a3 3 0 0 1 3-3h11"/>',
   fb: '<path d="M5 5h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-7l-4.500 3.500V17H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z"/><path d="M8 9.500h8M8 12.500h5"/>', back: '<path d="M14.500 6l-6 6 6 6"/>',
-  ok: '<path d="M5 12.500l4.500 4.500L19 7.500"/>', plus: '<path d="M12 5v14M5 12h14"/>', x: '<path d="M7 7l10 10M17 7L7 17"/>', minus: '<path d="M5 12h14"/>',
+  ok: '<path d="M5 12.500l4.500 4.500L19 7.500"/>', plus: '<path d="M12 5v14M5 12h14"/>', x: '<path d="M7 7l10 10M17 7L7 17"/>', minus: '<path d="M5 12h14"/>', edit: '<path d="M5 19l1-4L16 5l3 3L9 18z"/><path d="M14 7l3 3"/>',
   star: '<path d="M12 2.500l2.900 6.300 6.800.700-5.100 4.600 1.500 6.800L12 17.300 5.900 20.900l1.500-6.800L2.300 9.500l6.800-.700z"/>',
 };
 I.plan = I.woche;
@@ -136,11 +136,11 @@ const views = {
         const hot = needCook(d, 'a'), r = dish(d, 'a'), ps = inList(d, 'a'), l = dishName(d, 'm'), pre = Object.entries(D().plan).find(([k, e]) => e.cookOn === d && k.slice(0, 10) !== d && e.recipeId && recipe(e.recipeId));
         const sub = [L.holiday(d), hot || cook(d, 'a') !== mainCook() && cook(d, 'a') !== 'self' && ps.length ? cookText(d, 'a') : '', r ? fitText(r, table(d, 'a'), d) : '', inList(d, 'm').length ? `Mittag: ${esc(l || 'offen')}` : '', pre ? `Vorkochen: ${esc(recipe(pre[1].recipeId).title)}` : ''].filter(Boolean);
         return `<button type="button" class="day ${hot ? 'hot' : ''}" data-a="day" data-d="${d}">${dayTag(d)}<span class="mid"><b>${ps.length ? esc(dishName(d, 'a') || 'Noch offen') : 'Abends niemand da'}</b>${sub.map(s => `<small>${s}</small>`).join('')}</span><span class="avs">${ps.map(p => av(p, 24)).join('')}</span></button>`; }).join('')
-        + `<div style="margin-top:14px">${open ? btn('fill', `${open} ${open === 1 ? 'Mahlzeit' : 'Mahlzeiten'} vorschlagen`, 'wide') : btn('shopPlan', 'Einkaufsliste erstellen', 'wide')}${Object.keys(D().plan).some(k => ds.includes(k.slice(0, 10))) ? `<div style="text-align:center">${btn('redo', 'Woche neu mischen', 'txt')}</div>` : ''}</div>`}`;
+        + `<div class="stick">${open ? btn('fill', `${open} ${open === 1 ? 'Mahlzeit' : 'Mahlzeiten'} vorschlagen`, 'wide') : btn('shopPlan', 'Einkaufsliste erstellen', 'wide')}</div>${Object.keys(D().plan).some(k => ds.includes(k.slice(0, 10))) ? `<div style="text-align:center">${btn('redo', 'Woche neu mischen', 'txt')}</div>` : ''}`}`;
   },
   einkauf() {
     const all = rows('shopping'), open = all.filter(x => !x.done), done = all.filter(x => x.done).sort((a, b) => b.done - a.done).slice(0, 12);
-    const line = x => `<div class="chk shop ${x.done ? 'done' : ''}"><label><input type="checkbox" data-c="shop" data-id="${x.id}" ${x.done ? 'checked' : ''} aria-label="${esc(x.n)} gekauft"></label><button type="button" class="mid" data-a="shopEdit" data-id="${x.id}">${esc(x.n)}${x.note ? `<br><small>${esc(x.note)}</small>` : ''}</button>${x.src === 'hand' ? av(person(x.by)) : ''}<span class="dim" style="flex:none">${x.q != null ? esc(L.fmtQty(x.q, x.u)) : ''}</span></div>`;
+    const line = x => `<div class="chk shop ${x.done ? 'done' : ''}"><label><input type="checkbox" data-c="shop" data-id="${x.id}" ${x.done ? 'checked' : ''} aria-label="${esc(x.n)} gekauft"><span class="mid">${esc(x.n)}${x.note ? `<br><small>${esc(x.note)}</small>` : ''}</span>${x.src === 'hand' ? av(person(x.by)) : ''}<span class="dim">${x.q != null ? esc(L.fmtQty(x.q, x.u)) : ''}</span></label><button type="button" class="edit" data-a="shopEdit" data-id="${x.id}" aria-label="${esc(x.n)} bearbeiten">${svg('edit')}</button></div>`;
     return `<form class="add" data-s="shopAdd"><input id="shopq" autocomplete="off" placeholder="Etwas hinzufügen" aria-label="Artikel hinzufügen"><button class="btn" aria-label="Hinzufügen">${svg('plus')}</button></form>
       ${open.length ? L.DEPTS.map((t, i) => { const l = open.filter(x => (x.dept ?? 9) === i).sort((a, b) => a.n.localeCompare(b.n, 'de')); return l.length ? `<h3 class="dim">${t}</h3>${l.map(line).join('')}` : ''; }).join('') : `<div class="empty"><h2>Alles eingekauft</h2><p>Die Zutaten für die Woche kommen aus dem Plan.</p></div>`}
       <div style="margin-top:16px">${btn('shopPlan', 'Zutaten aus dem Plan holen', 'alt wide')}</div>
@@ -212,6 +212,9 @@ function checkView(w, gate) {
     ${btn('checkSave', saveText(n), 'wide', n || draft.saved && draft.dirty ? '' : 'disabled')}</div>`;
 }
 const saveText = n => n ? `Fertig, ${n} ${n === 1 ? 'Mahlzeit' : 'Mahlzeiten'}` : draft.saved && draft.dirty ? 'Speichern: nirgends dabei' : 'Tippe an, wann du mitisst';
+// Gibt es Häkchen, die noch nicht gespeichert sind? Hin und zurück getippt zählt nicht.
+const unsaved = () => { if (!draft) return false; const k = o => Object.keys(o || {}).filter(x => o[x]).sort().join(); return k(draft.on) !== k(D().checks[L.checkId(draft.w, me())]?.on); };
+const leaveCheck = fn => checkWeek && unsaved() ? sure(() => { draft = null; fn(); }) : fn();
 // Wischen: Der erste Punkt bestimmt, ob an- oder abgehakt wird. Währenddessen wird nicht neu gezeichnet.
 let painted = 0;
 const cellAt = e => document.elementFromPoint(e.clientX, e.clientY)?.closest?.('#grid .cell:not(:disabled)');
@@ -227,19 +230,30 @@ const isLate = w => w === thisWeek() ? !!D().checks[L.checkId(w, me())] : new Da
 function saveCheck(on) {
   const w = draft.w; store.set('checks', L.checkId(w, me()), { on, at: Date.now(), late: isLate(w), seen: false, part: today() > w && (D().checks[L.checkId(w, me())]?.part ?? !D().checks[L.checkId(w, me())]) });
   draft = null; const nx = L.openWeeks(new Date()).find(k => k > w && !D().checks[L.checkId(k, me())]), still = L.gateWeek(new Date(), me(), D().checks);
-  const back = checkWeek; checkWeek = null; if (!still && !back) { location.hash = home(); tab = home(); }
+  const back = checkWeek; checkWeek = null; if (back && history.state?.check) history.back(); if (!still && !back) { location.hash = home(); tab = home(); }
   toast(still ? 'Gespeichert. Jetzt noch die nächste Woche.' : 'Danke, ist eingetragen.', !still && nx ? 'Gleich weiter' : '', () => A.check({ w: nx })); render();
 }
 
 // ---------- Fenster ----------
 const sheet = $('#sheet');
 function open(title, html, cls = '') {
-  sheet.className = cls;
+  sheet.className = cls; ui.dirty = false;
   sheet.innerHTML = `<div class="in"><div class="hd"><h2 id="sheet-t">${esc(title)}</h2>${ui.form || cls || !store || !me() ? '' : `<button type="button" class="x" data-a="feedback" aria-label="Feedback zu diesem Fenster">${svg('fb')}</button>`}<button type="button" class="x" data-a="close" aria-label="Schließen">${svg('x')}</button></div>${html}</div>`;
   if (!sheet.open) { sheet.showModal(); } sheet.scrollTop = 0;
 }
 const close = () => sheet.open && sheet.close();
 sheet.addEventListener('click', e => { if (e.target === sheet && !ui.form) close(); });
+// Ungespeichertes geht nicht still verloren. Ein neues Rezept bleibt ohnehin als Entwurf stehen.
+const GUARD = ['rec', 'person', 'swapedit', 'shop', 'fb'];
+const touched = () => { if (GUARD.includes(ui.form)) ui.dirty = true; };
+for (const t of ['input', 'change']) sheet.addEventListener(t, touched);
+sheet.addEventListener('cancel', e => { if (e.target === sheet && ui.dirty) { e.preventDefault(); sure(close); } });
+const frage = $('#frage');
+function sure(fn) {
+  frage.innerHTML = `<div class="in"><div class="hd"><h2 id="frage-t">Änderungen verwerfen?</h2></div><p>Du hast noch nicht gespeichert.</p><div class="row acts"><button type="button" class="btn grow" autofocus>Weiter bearbeiten</button><button type="button" class="btn alt">Verwerfen</button></div></div>`;
+  const [stay, drop] = frage.querySelectorAll('button'); stay.onclick = () => frage.close(); drop.onclick = () => { frage.close(); fn(); };
+  if (!frage.open) frage.showModal();
+}
 sheet.addEventListener('close', () => { sheet.innerHTML = ''; ui.form = null; ui.wake?.release?.().catch(() => {}); ui.wake = null; render(); });
 // Nicht neu zeichnen, wenn jemand gerade tippt: nur reine Anzeigefenster auffrischen.
 const refresh = () => { if (sheet.open && ui.view && !ui.form) { const y = sheet.scrollTop; ui.view(); sheet.scrollTop = y; } };
@@ -435,7 +449,7 @@ function shopPlanSheet() {
   ui.shopSlots = fresh.map(([id]) => id); const have = new Set(rows('basics').filter(b => b.have).map(b => L.keyOf(b.name)));
   const miss = people().filter(p => !D().checks[L.checkId(w, p.id)]).map(p => p.name);
   form('shopplan', 'Zutaten für die Woche', `<p class="dim" style="margin-top:0">Schritt 2 von 2</p><div class="seg">${[[thisWeek(), 'Diese Woche'], [nextWeek(), 'Nächste Woche']].map(([k, t]) => `<button type="button" data-a="shopWeek" data-w="${k}" aria-pressed="${w === k}">${t}</button>`).join('')}</div>${miss.length ? `<p class="card">${esc(miss.join(' und '))} ${miss.length === 1 ? 'hat' : 'haben'} nichts eingetragen und ${miss.length === 1 ? 'ist' : 'sind'} nicht eingerechnet.</p>` : ''}
-    ${list.length ? `<p class="dim">Was ihr als Basiszutat zu Hause habt, ist schon abgewählt.</p><form data-s="shopPlanSave">${L.DEPTS.map((dn, di) => { const l = list.map((x, i) => ({ ...x, i })).filter(x => L.deptOf(x.n) === di); return l.length ? `<h3 class="dim">${dn}</h3>${l.map(x => `<label class="chk"><input type="checkbox" name="i" value="${x.i}" ${have.has(x.key) ? '' : 'checked'}><span>${esc(x.n)}</span><span class="dim" style="flex:none">${esc(L.fmtQty(x.q, x.u))}</span></label>`).join('')}` : ''; }).join('')}<button class="btn wide" style="margin-top:14px">Auf die Einkaufsliste</button></form>` : `<p>${slots.length ? 'Alles aus diesem Plan steht schon auf der Liste.' : 'Für diese Woche ist noch nichts geplant.'}</p>`}`);
+    ${list.length ? `<p class="dim">Was ihr als Basiszutat zu Hause habt, ist schon abgewählt.</p><form data-s="shopPlanSave">${L.DEPTS.map((dn, di) => { const l = list.map((x, i) => ({ ...x, i })).filter(x => L.deptOf(x.n) === di); return l.length ? `<h3 class="dim">${dn}</h3>${l.map(x => `<label class="chk"><input type="checkbox" name="i" value="${x.i}" ${have.has(x.key) ? '' : 'checked'}><span>${esc(x.n)}</span><span class="dim" style="flex:none">${esc(L.fmtQty(x.q, x.u))}</span></label>`).join('')}` : ''; }).join('')}<div class="stick"><button class="btn wide">Auf die Einkaufsliste</button></div></form>` : `<p>${slots.length ? 'Alles aus diesem Plan steht schon auf der Liste.' : 'Für diese Woche ist noch nichts geplant.'}</p>`}`);
 }
 function addShop(item, src) {
   const same = rows('shopping').find(x => !x.done && L.keyOf(x.n) === L.keyOf(item.n) && ((x.q == null && item.q == null) || (x.q != null && item.q != null && x.u === item.u)));
@@ -452,10 +466,10 @@ const nav = t => { close(); location.hash = t; };
 
 // ---------- Aktionen ----------
 const A = {
-  close, yes() { const f = ui.yes; close(); f(); }, tab: d => { checkWeek = null; draft = null; if (location.hash === '#' + d.v) { tab = d.v; render(); } else location.hash = d.v; }, who: whoAmI, menu: () => nav('einstellungen'), family: () => show(familySheet), planSet: () => show(planSet), feedback: () => fbSheet(sheet.open && !ui.form && !sheet.classList.contains('cook') ? 'Fenster ' + $('#sheet-t').textContent : $('#top h1').textContent), fbKind: (d, el) => document.querySelectorAll('[data-a=fbKind]').forEach(b => b.setAttribute('aria-pressed', b === el)),
+  close: () => ui.dirty ? sure(close) : close(), yes() { const f = ui.yes; close(); f(); }, tab: d => { if (checkWeek) return leaveCheck(() => { if (history.state?.check) return history.back(); checkWeek = null; draft = null; render(); }); draft = null; if (location.hash === '#' + d.v) { tab = d.v; render(); } else location.hash = d.v; }, who: whoAmI, menu: () => nav('einstellungen'), family: () => show(familySheet), planSet: () => show(planSet), feedback: () => fbSheet(sheet.open && !ui.form && !sheet.classList.contains('cook') ? 'Fenster ' + $('#sheet-t').textContent : $('#top h1').textContent), fbKind: (d, el) => document.querySelectorAll('[data-a=fbKind]').forEach(b => b.setAttribute('aria-pressed', b === el)),
   iam: d => { ls.set('ich', d.id); if (pushOn()) pushSave().catch(() => {}); ls.set('ansicht', null); draft = null; checkWeek = null; close(); tab = home(); location.hash = tab; render(); },
   ansicht: d => { ls.set('ansicht', d.v); tab = home(); nav(tab); render(); },
-  check: d => { close(); $('#toast').className = ''; checkWeek = d.w; draft = null; render(); $('#main').scrollTop = 0; },
+  check: d => leaveCheck(() => { close(); $('#toast').className = ''; if (!checkWeek && !history.state?.check) history.pushState({ check: 1 }, ''); checkWeek = d.w; draft = null; render(); $('#main').scrollTop = 0; }),
   tick: d => { if (Date.now() - painted < 500) return; draft.on[d.k] = !draft.on[d.k]; draft.dirty = true; render(); },
   tickCol: d => { const ks = DAYS.map((_, i) => i).filter(i => L.addDays(draft.w, i) >= today()), on = !ks.every(i => draft.on[i + d.m]); ks.forEach(i => draft.on[i + d.m] = on); draft.dirty = true; render(); },
   cat: d => { recCat = d.v; render(); }, swapCat: d => { swapCat = d.v; swapFilter(); },
@@ -506,7 +520,7 @@ const A = {
     for (const id of Object.keys({ ...D().ratings })) if (id.endsWith('_' + d.id)) store.del('ratings', id);
     for (const w of rows('wishes')) if (w.by === d.id) store.del('wishes', w.id); store.del('people', d.id);
   }),
-  ruleAdd: () => { readRules(); ui.rules.push({ id: $('#radd').value, from: '', to: '', word: '' }); drawRules(); }, ruleDel: d => { readRules(); ui.rules.splice(+d.i, 1); drawRules(); },
+  ruleAdd: () => { readRules(); ui.rules.push({ id: $('#radd').value, from: '', to: '', word: '' }); drawRules(); touched(); }, ruleDel: d => { readRules(); ui.rules.splice(+d.i, 1); drawRules(); touched(); },
   shopEdit: d => { const x = D().shopping[d.id]; form('shop', x.n, `<form data-s="shopSave" data-id="${d.id}"><label class="f">Artikel mit Menge<input id="sn" name="n" required value="${esc([x.q != null ? L.fmtQty(x.q, x.u) : '', x.n].filter(Boolean).join(' '))}"></label><label class="f">Notiz<input id="sz" name="note" value="${esc(x.note)}" placeholder="z. B. die große Packung"></label><label class="f">Abteilung<select id="sd" name="dept">${L.DEPTS.map((t, i) => `<option value="${i}" ${i === x.dept ? 'selected' : ''}>${t}</option>`).join('')}</select></label><p class="dim">Eingetragen von ${esc(name(x.by))}</p><div class="row acts"><button class="btn grow">Speichern</button>${btn('shopDel', 'Löschen', 'txt', `data-id="${d.id}"`)}</div></form>`); },
   shopDel: d => { store.del('shopping', d.id); close(); }, shopClear: () => rows('shopping').filter(x => x.done).forEach(x => store.del('shopping', x.id)),
   shopPlan: () => { ui.shopWeek = null; show(basicsFirst); }, shopWeekGo: () => shopPlanSheet(), basT: d => setBasic(d.id, !D().basics[d.id].have), shopWeek: d => { ui.shopWeek = d.w; shopPlanSheet(); }, basics: () => show(basicsSheet),
@@ -598,13 +612,19 @@ let lastTab, lastHtml = '', shell = '';
 function paint(html, key = tab) {
   const m = $('#main'); if (html === lastHtml && lastTab === key) return;
   // Eingaben überstehen das Neuzeichnen, auch wenn gerade jemand anderes etwas ändert.
-  const same = lastTab === key, y = m.scrollTop, a = document.activeElement, keep = {};
+  const same = lastTab === key, y = m.scrollTop, a = document.activeElement, keep = {}, bars = [...m.querySelectorAll('.cats,.weeks')].map(b => b.scrollLeft);
   if (same) m.querySelectorAll('input:not([type=checkbox]),textarea').forEach(x => { if (x.id) keep[x.id] = x.value; });
   const f = m.contains(a) && a.id ? [a.id, a.selectionStart, a.selectionEnd] : null;
   m.innerHTML = html; lastHtml = html; lastTab = key;
   for (const [id, v] of Object.entries(keep)) { const x = document.getElementById(id); if (x && x.type !== 'date') x.value = v; }
   if (f && same) { const x = document.getElementById(f[0]); x?.focus({ preventScroll: true }); try { x?.setSelectionRange(f[1], f[2]); } catch { /* Feld ohne Cursor */ } }
   m.scrollTop = same ? y : 0;
+  // Leisten bleiben, wo sie waren. Die Auswahl ist immer zu sehen.
+  m.querySelectorAll('.cats,.weeks').forEach((b, i) => {
+    if (same) b.scrollLeft = bars[i] || 0;
+    const s = b.querySelector('[aria-pressed=true]')?.getBoundingClientRect(), r = b.getBoundingClientRect(); if (!s) return;
+    if (s.right > r.right - 20) b.scrollLeft += s.right - r.right + 20; else if (s.left < r.left + 20) b.scrollLeft += s.left - r.left - 20;
+  });
 }
 function frame(title, sub = '', mode = '') {
   const p = mode && person(me()), fb = p ? `<button type="button" class="fbb" data-a="feedback">${svg('fb')}<span>Feedback</span></button>` : '';
@@ -639,6 +659,12 @@ let queued;
 const onChange = () => { if (queued) return; queued = requestAnimationFrame(() => { queued = 0; render(); refresh(); }); };
 function route() { const h = location.hash.slice(1); if (TITLE[h]) { tab = h; checkWeek = null; const o = isCook() ? 'esser' : 'koch'; if (!(h in SUB) && store && people().length && me() && !TABS[isCook() ? 'koch' : 'esser'].some(([k]) => k === h)) ls.set('ansicht', o); } $('#toast').className = ''; render(); }
 addEventListener('hashchange', route);
+// „Zurück“ am Handy schließt die Häkchen und führt dorthin, wo man herkam.
+addEventListener('popstate', () => {
+  if (!checkWeek || history.state?.check) return;
+  if (unsaved()) { history.pushState({ check: 1 }, ''); return sure(() => { draft = null; history.back(); }); }
+  checkWeek = null; draft = null; render();
+});
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { render(); navigator.serviceWorker?.getRegistration?.().then(r => r?.update()).catch(() => {}); } });
 
 const Q = new URLSearchParams(location.search);
