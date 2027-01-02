@@ -96,8 +96,12 @@ function catBar(list, cur, act, extra = []) {
   return `<div class="cats">${[...extra, ['', 'Alle', list.length], ...L.CATS.filter(([k]) => n[k]).map(([k, t]) => [k, t, n[k]])].map(([k, t, c]) => `<button type="button" data-a="${act}" data-v="${k}" aria-pressed="${k === cur}">${t}${c ? ` <small>${c}</small>` : ''}</button>`).join('')}</div>`;
 }
 let toastT;
-function toast(text, label, fn) {
-  const t = $('#toast'); t.innerHTML = '<span></span>'; t.firstChild.textContent = text;
+const toastEl = $('#toast');
+// Ein offenes Fenster liegt über allem. Hinweise müssen deshalb hinein, sonst sieht und trifft man sie nicht.
+// Nur „neue Version“ wartet dahinter, bis das Fenster zu ist.
+function placeToast() { const host = sheet.open && !toastEl.dataset.wartet ? sheet : document.body; if (toastEl.parentNode !== host) host.append(toastEl); }
+function toast(text, label, fn, wartet = '') {
+  const t = toastEl; t.dataset.wartet = wartet; placeToast(); t.innerHTML = '<span></span>'; t.firstChild.textContent = text;
   if (label) { const b = document.createElement('button'); b.textContent = label; b.onclick = () => { t.className = ''; fn(); }; t.append(b); }
   t.className = 'on'; clearTimeout(toastT); toastT = setTimeout(() => t.className = '', label ? 7000 : 3500);
 }
@@ -237,9 +241,9 @@ function saveCheck(on) {
 // ---------- Fenster ----------
 const sheet = $('#sheet');
 function open(title, html, cls = '') {
-  sheet.className = cls; ui.dirty = false;
+  sheet.className = cls; ui.dirty = false; document.body.append(toastEl);
   sheet.innerHTML = `<div class="in"><div class="hd"><h2 id="sheet-t">${esc(title)}</h2>${ui.form || cls || !store || !me() ? '' : `<button type="button" class="x" data-a="feedback" aria-label="Feedback zu diesem Fenster">${svg('fb')}</button>`}<button type="button" class="x" data-a="close" aria-label="Schließen">${svg('x')}</button></div>${html}</div>`;
-  if (!sheet.open) { sheet.showModal(); } sheet.scrollTop = 0;
+  if (!sheet.open) { sheet.showModal(); } placeToast(); sheet.scrollTop = 0;
 }
 const close = () => sheet.open && sheet.close();
 sheet.addEventListener('click', e => { if (e.target === sheet && !ui.form) close(); });
@@ -254,7 +258,7 @@ function sure(fn) {
   const [stay, drop] = frage.querySelectorAll('button'); stay.onclick = () => frage.close(); drop.onclick = () => { frage.close(); fn(); };
   if (!frage.open) frage.showModal();
 }
-sheet.addEventListener('close', () => { sheet.innerHTML = ''; ui.form = null; ui.wake?.release?.().catch(() => {}); ui.wake = null; render(); });
+sheet.addEventListener('close', () => { placeToast(); sheet.innerHTML = ''; ui.form = null; ui.wake?.release?.().catch(() => {}); ui.wake = null; render(); });
 // Nicht neu zeichnen, wenn jemand gerade tippt: nur reine Anzeigefenster auffrischen.
 const refresh = () => { if (sheet.open && ui.view && !ui.form) { const y = sheet.scrollTop; ui.view(); sheet.scrollTop = y; } };
 const show = (fn) => { ui.form = null; ui.view = fn; fn(); };
@@ -713,5 +717,5 @@ if ('serviceWorker' in navigator && !window.__demo && !Q.get('emulator')) {
     tell(); reg.addEventListener('updatefound', () => reg.installing?.addEventListener('statechange', tell));
   }).catch(() => {});
 }
-function toastUpdate() { toast('Es gibt eine neue Version.', 'Jetzt laden', A.reload); clearTimeout(toastT); }
+function toastUpdate() { toast('Es gibt eine neue Version.', 'Jetzt laden', A.reload, '1'); clearTimeout(toastT); }
 start().catch(e => { $('#main').innerHTML = '<p class="wait">Die App konnte nicht starten. Lade die Seite neu.</p>'; console.error(e); });
