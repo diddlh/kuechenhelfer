@@ -297,6 +297,28 @@ const DEPT_RX = [
 ];
 export const deptOf = n => { const s = n.toLowerCase(); return (DEPT_RX.find(([, rx]) => rx.test(s)) || [9])[0]; };
 
+// ---------- Kochen: Welche Zutaten braucht dieser Schritt? ----------
+const plain = s => s.toLowerCase().replace(/ä/g, 'a').replace(/ö/g, 'o').replace(/ü/g, 'u').replace(/ß/g, 'ss');
+const stem = w => /^(eier|eiern|eigelb|eiweiss|eidotter)$/.test(w) ? 'ei' : w.length > 4 ? w.replace(/(en|er|n|e|s)$/, '') : w.replace(/^(...)e$/, '$1');
+// Nur die Hauptwörter der Zutat zählen: "rote Zwiebeln, gewürfelt" → zwiebel
+const nouns = n => { const w = baseName(n).split(/[^A-Za-zÄÖÜäöüß]+/).filter(x => x.length > 1), big = w.filter(x => /^[A-ZÄÖÜ]/.test(x)); return (big.length ? big : w).map(x => stem(plain(x))); };
+function named(step, ings) {
+  const out = new Set(), N = ings.map(x => nouns(x.n)), group = (rx, ok) => rx.test(step) && ings.forEach((x, i) => ok(x.n) && out.add(i));
+  for (const w of plain(step).split(/[^a-z]+/).filter(x => x.length > 1)) {
+    const s = stem(w), same = N.flatMap((n, i) => n.includes(s) ? [i] : []);
+    // Zusammengesetztes nur, wenn nichts genau passt: Kartoffelwürfel → Kartoffeln, Öl → Olivenöl
+    (same.length ? same : N.flatMap((n, i) => n.some(k => ((k.length > 3 || k === 'kas') && w.startsWith(k)) || ((w.length > 3 || s === 'ol') && k.endsWith(s))) ? [i] : [])).forEach(i => out.add(i));
+  }
+  group(/gewürz/i, n => deptOf(n) === 6 && !/öl|essig|brühe/i.test(n)); group(/gemüse(?!brühe)/i, n => deptOf(n) === 0); group(/kräuter/i, n => /petersilie|schnittlauch|basilikum|koriander|dill|minze|thymian|rosmarin|oregano|kräuter/i.test(n));
+  return out;
+}
+export function stepNeeds(steps, i, ings) {
+  const s = steps[i] || '', hit = named(s, ings), every = ings.map((_, k) => k);
+  if (/(restlich|übrig)\w*\s+(\w+\s+)?zutaten/i.test(s)) { const used = new Set(steps.slice(0, i).flatMap(x => [...named(x, ings)])); every.forEach(k => used.has(k) || hit.add(k)); }
+  else if (/\bzutaten\b|\balles\b/i.test(s)) return every;
+  return every.filter(k => hit.has(k));
+}
+
 export function planNeeds({ slots, recipes, who, guests = () => 0 }) {
   const all = [];
   for (const { id, recipeId } of slots) {

@@ -18,7 +18,7 @@ const dayTag = d => `<span class="dt ${dayCls(d)}"><b>${DAYS[L.weekday(d)].slice
 const dayName = d => DAYS[L.weekday(d)];
 const weekName = m => `${L.toDate(m).getDate()}.${m.slice(0, 7) === L.addDays(m, 6).slice(0, 7) ? '' : ' ' + fmt(m, { month: 'long' })} bis ${fmt(L.addDays(m, 6))}`;
 
-let store = null, backend = null, user = null, tab = '', recQ = '', recCat = '', swapCat = 'top', drag = null, slow = false, planWeek = null, checkWeek = null;
+let store = null, backend = null, user = null, tab = '', recQ = '', recCat = '', swapCat = 'top', recMeal = '', drag = null, slow = false, planWeek = null, checkWeek = null;
 const ui = {};               // Zustand des offenen Fensters
 let draft = null;            // Häkchen, die noch nicht gespeichert sind
 const D = () => store.data;
@@ -134,6 +134,7 @@ const views = {
     const late = rows('checks').filter(c => c.id.startsWith(w) && c.late && !c.seen && c.id.slice(11) !== me()).map(c => D().people[c.id.slice(11)]?.name).filter(Boolean), closed = new Date() > L.deadline(w);
     const ds = L.range(w, 7).filter(d => d >= today()), open = openSlots(w).length;
     return `${pushCard()}<div class="seg">${[[thisWeek(), 'Diese Woche'], [nextWeek(), 'Nächste Woche']].map(([k, t]) => `<button type="button" data-a="planWeek" data-w="${k}" aria-pressed="${w === k}">${t}</button>`).join('')}</div>
+      <section class="card mine">${(c => go('check', 'Wann esse ich mit?', `data-w="${w}"`, c ? (k => k ? `${k} ${k === 1 ? 'Mahlzeit' : 'Mahlzeiten'} angehakt, hier ändern` : 'Diese Woche nicht dabei, hier ändern') (Object.values(c.on || {}).filter(Boolean).length) : 'Noch nicht eingetragen'))(D().checks[L.checkId(w, me())])}</section>
       ${miss.length ? `<section class="card row"><span class="grow"><b>${all - miss.length} von ${all} haben eingetragen</b><br>${esc(miss.map(p => p.name).join(' und '))} ${miss.length === 1 ? 'fehlt' : 'fehlen'} noch${closed ? ' und ' + (miss.length === 1 ? 'ist' : 'sind') + ' nicht eingeplant' : ', Schluss ist Freitag 18 Uhr'}</span><span class="avs">${miss.map(p => av(p, 40)).join('')}</span></section>` : ''}
       ${late.length ? `<section class="card row"><span class="grow">Nach Schluss geändert: <b>${esc(late.join(', '))}</b></span>${btn('seen', 'Gesehen', 'txt', `data-w="${w}"`)}</section>` : ''}
       ${!rows('recipes').length ? `<div class="empty">${plate({ title: 'curry' })}<h2>Zuerst ein paar Rezepte</h2><p>Daraus schlägt die App die Woche vor.</p><div class="row" style="justify-content:center">${btn('recNew', 'Rezept eintragen')}${isCook() ? btn('samples', 'Beispiele laden', 'alt') : ''}</div></div>` : ds.map(d => {
@@ -151,10 +152,10 @@ const views = {
       ${done.length ? `<h3 class="dim">Im Wagen</h3>${done.map(line).join('')}${btn('shopClear', 'Gekauftes entfernen', 'txt')}` : ''}`;
   },
   rezepte() {
-    const q = recQ.toLowerCase(), all = rows('recipes'), list = all.filter(r => q ? (r.title + ' ' + r.ingredients).toLowerCase().includes(q) : inCat(r)).sort((a, b) => a.title.localeCompare(b.title, 'de'));
-    return `<div class="add"><input id="recq" type="search" data-i="recq" placeholder="Name oder Zutat" aria-label="Rezepte suchen" value="${esc(recQ)}"><button type="button" class="btn" data-a="recNew" aria-label="Neues Rezept">${svg('plus')}</button></div>${all.length && !q ? catBar(all, recCat, 'cat', liebChip(all)) : ''}<div style="margin-top:14px">
+    const q = recQ.toLowerCase(), total = rows('recipes').length, all = rows('recipes').filter(r => !recMeal || r.meals?.includes(recMeal)), list = all.filter(r => q ? (r.title + ' ' + r.ingredients).toLowerCase().includes(q) : inCat(r)).sort((a, b) => a.title.localeCompare(b.title, 'de'));
+    return `<div class="add"><input id="recq" type="search" data-i="recq" placeholder="Name oder Zutat" aria-label="Rezepte suchen" value="${esc(recQ)}"><button type="button" class="btn" data-a="recNew" aria-label="Neues Rezept">${svg('plus')}</button></div>${total ? `<div class="catrow"><div class="mf" role="group" aria-label="Mahlzeit">${MS.map(m => `<button type="button" data-a="recMeal" data-v="${m}" aria-pressed="${recMeal === m}" aria-label="Nur ${MN[m]}">${m.toUpperCase()}</button>`).join('')}</div>${all.length && !q ? catBar(all, recCat, 'cat', liebChip(all)) : ''}</div>` : ''}<div style="margin-top:14px">
       ${list.map(r => { const n = rows('wishes').filter(w => w.recipeId === r.id).length, f = L.analyze(r, people(), today()).status; return `<button type="button" class="item" style="width:100%;border-width:1px 0 0;background:none;text-align:left" data-a="rec" data-id="${r.id}">${plate(r)}<span class="mid"><b>${esc(r.title)}</b><small>${[r.minutes ? r.minutes + ' Min.' : '', starTxt(avg(r.id)), n ? `${n} ${n === 1 ? 'Wunsch' : 'Wünsche'}` : ''].filter(Boolean).join(', ')}</small>${f === 'offen' || f === 'nein' ? '<br>' + fitText(r, people(), today()) : ''}</span></button>`; }).join('')
-      || (all.length ? '<p class="empty">Dazu gibt es kein Rezept.</p>' : `<div class="empty">${plate({ title: 'pasta' })}<h2>Euer Kochbuch ist noch leer</h2><p>Trag das erste Rezept ein oder probier es mit zehn Beispielen.</p><div class="row" style="justify-content:center">${btn('recNew', 'Rezept eintragen')}${isCook() ? btn('samples', 'Beispiele laden', 'alt') : ''}</div></div>`)}</div>`;
+      || (total ? '<p class="empty">Dazu gibt es kein Rezept.</p>' : `<div class="empty">${plate({ title: 'pasta' })}<h2>Euer Kochbuch ist noch leer</h2><p>Trag das erste Rezept ein oder probier es mit zehn Beispielen.</p><div class="row" style="justify-content:center">${btn('recNew', 'Rezept eintragen')}${isCook() ? btn('samples', 'Beispiele laden', 'alt') : ''}</div></div>`)}</div>`;
   },
   einstellungen() {
     const p = person(me()), pf = Object.values(p.prefs || {}).filter(v => v?.v), fav = rows('recipes').filter(r => myStars(r.id) === 5).length, n = rows('feedback').filter(f => !f.done).length, hell = ls.get('hell') || '';
@@ -242,28 +243,31 @@ function saveCheck(on) {
 const sheet = $('#sheet');
 function open(title, html, cls = '') {
   sheet.className = cls; ui.dirty = false; document.body.append(toastEl);
-  sheet.innerHTML = `<div class="in"><div class="hd"><h2 id="sheet-t">${esc(title)}</h2>${ui.form || cls || !store || !me() ? '' : `<button type="button" class="x" data-a="feedback" aria-label="Feedback zu diesem Fenster">${svg('fb')}</button>`}<button type="button" class="x" data-a="close" aria-label="Schließen">${svg('x')}</button></div>${html}</div>`;
+  sheet.innerHTML = `<div class="in"><div class="hd">${ui.up ? `<button type="button" class="x" data-a="close" aria-label="Zurück">${svg('back')}</button>` : ''}<h2 id="sheet-t">${esc(title)}</h2>${ui.form || cls || !store || !me() ? '' : `<button type="button" class="x" data-a="feedback" aria-label="Feedback zu diesem Fenster">${svg('fb')}</button>`}${ui.up ? '' : `<button type="button" class="x" data-a="close" aria-label="Schließen">${svg('x')}</button>`}</div>${html}</div>`;
   if (!sheet.open) { sheet.showModal(); } placeToast(); sheet.scrollTop = 0;
 }
 const close = () => sheet.open && sheet.close();
+// Fenster, die aus einem anderen heraus aufgehen, führen auch dorthin zurück, mit derselben Stelle auf der Seite.
+const parent = () => { if (!sheet.open || !ui.view) return null; const v = ui.view, u = ui.up, y = sheet.scrollTop; return () => { show(v, u); sheet.scrollTop = y; }; };
+const leave = () => { const f = ui.up; if (!f) return close(); ui.wake?.release?.().catch(() => {}); ui.wake = null; f(); };
 sheet.addEventListener('click', e => { if (e.target === sheet && !ui.form) close(); });
 // Ungespeichertes geht nicht still verloren. Ein neues Rezept bleibt ohnehin als Entwurf stehen.
 const GUARD = ['rec', 'person', 'swapedit', 'shop', 'fb'];
 const touched = () => { if (GUARD.includes(ui.form)) ui.dirty = true; };
 for (const t of ['input', 'change']) sheet.addEventListener(t, touched);
-sheet.addEventListener('cancel', e => { if (e.target === sheet && ui.dirty) { e.preventDefault(); sure(close); } });
+sheet.addEventListener('cancel', e => { if (e.target !== sheet || (!ui.dirty && !ui.up)) return; e.preventDefault(); if (ui.dirty) sure(leave); else leave(); });
 const frage = $('#frage');
 function sure(fn) {
   frage.innerHTML = `<div class="in"><div class="hd"><h2 id="frage-t">Änderungen verwerfen?</h2></div><p>Du hast noch nicht gespeichert.</p><div class="row acts"><button type="button" class="btn grow" autofocus>Weiter bearbeiten</button><button type="button" class="btn alt">Verwerfen</button></div></div>`;
   const [stay, drop] = frage.querySelectorAll('button'); stay.onclick = () => frage.close(); drop.onclick = () => { frage.close(); fn(); };
   if (!frage.open) frage.showModal();
 }
-sheet.addEventListener('close', () => { placeToast(); sheet.innerHTML = ''; ui.form = null; ui.wake?.release?.().catch(() => {}); ui.wake = null; render(); });
+sheet.addEventListener('close', () => { placeToast(); sheet.innerHTML = ''; ui.form = null; ui.view = null; ui.up = null; ui.wake?.release?.().catch(() => {}); ui.wake = null; render(); });
 // Nicht neu zeichnen, wenn jemand gerade tippt: nur reine Anzeigefenster auffrischen.
 const refresh = () => { if (sheet.open && ui.view && !ui.form) { const y = sheet.scrollTop; ui.view(); sheet.scrollTop = y; } };
-const show = (fn) => { ui.form = null; ui.view = fn; fn(); };
-const form = (id, title, html) => { ui.view = null; ui.form = id; open(title, html); };
-function ask(text, label, fn) { ui.view = null; ui.form = null; ui.yes = fn; open(text, `<div class="row acts">${btn('yes', label)}${btn('close', 'Abbrechen', 'alt')}</div>`); }
+const show = (fn, up = parent()) => { ui.up = up; ui.form = null; ui.view = fn; fn(); };
+const form = (id, title, html) => { ui.up = parent(); ui.view = null; ui.form = id; open(title, html); };
+function ask(text, label, fn) { ui.up = parent(); ui.view = null; ui.form = null; ui.yes = fn; open(text, `<div class="row acts">${btn('yes', label)}${btn('close', 'Abbrechen', 'alt')}</div>`); }
 
 
 // Ein Tag mit allen drei Mahlzeiten. Hier entscheidet sich auch, wer kocht.
@@ -272,12 +276,13 @@ function daySheet(d) {
   open(`${d === today() ? 'Heute' : dayName(d)}, ${fmt(d)}`, (L.holiday(d) ? `<p class="dim" style="margin-top:0">${L.holiday(d)}</p>` : '') + MS.map(m => {
     const id = L.slotId(d, m), ps = inList(d, m), r = dish(d, m), e = D().plan[id] || {}, c = cook(d, m), mine = isMine(d, m), hot = needCook(d, m), g = guests(id);
     const o = (v, t, on) => `<button type="button" class="opt" data-a="cookSet" data-id="${id}" data-v="${v}" aria-pressed="${on}"><span><b>${t}</b></span>${on ? svg('ok') : ''}</button>`;
-    return `<section class="card" ${hot ? 'style="background:var(--warm);color:var(--wi)"' : ''}><div class="row"><h2 class="grow">${MN[m]}</h2><button type="button" class="sw" role="switch" data-a="mine" data-d="${d}" data-m="${m}" aria-checked="${mine}" aria-label="${MN[m]}: Ich esse mit">Ich esse mit<i></i></button></div>
-      ${ps.length || g ? `${r ? `<button type="button" class="today" style="margin-top:12px" data-a="rec" data-id="${r.id}" data-slot="${id}">${plate(r, 64)}<span><b>${esc(r.title)}</b><br><small>${k ? fitText(r, table(d, m), d) : esc(forMe(r, d, m))}</small></span></button>` : `<p>${esc(dishName(d, m) || 'Noch kein Gericht')}</p>`}
-      <div class="row" style="margin-top:10px"><span class="by grow">${hot ? `<b>${cookText(d, m)}</b>` : m === 'f' && !e.cook ? '' : av(person(c)) + cookText(d, m)}</span><span class="avs">${ps.map(p => av(p, 26)).join('')}${g ? `<span class="tag" style="margin:0">+${g}</span>` : ''}</span></div>
+    const can = c !== 'self' && (k || c === me() || (hot && mine)), nm = dishName(d, m), on = ps.length || g;
+    return `<section class="card mealc" ${hot ? 'style="background:var(--warm);color:var(--wi)"' : ''}><div class="row"><h3 class="grow">${MN[m]}${on ? '' : k ? `<br>${btn('more', 'Gäste eintragen', 'txt', `data-id="${id}"`)}` : '<small>Niemand eingetragen</small>'}</h3><button type="button" class="sw" role="switch" data-a="mine" data-d="${d}" data-m="${m}" aria-checked="${mine}" aria-label="${MN[m]}: Ich esse mit">Ich esse mit<i></i></button></div>
+      ${on ? `${r ? `<button type="button" class="dish" data-a="rec" data-id="${r.id}" data-slot="${id}">${plate(r, 76)}<span><b>${esc(r.title)}</b><small>${k ? fitText(r, table(d, m), d) : esc(forMe(r, d, m))}</small></span></button>` : nm ? `<div class="dish"><b>${esc(nm)}</b></div>` : can ? `<button type="button" class="dish none" data-a="swapList" data-id="${id}">${svg('plus')}<b>Gericht aussuchen</b></button>` : '<div class="dish none"><b>Noch kein Gericht</b></div>'}
+      <div class="row" style="margin-top:12px"><span class="by grow">${hot ? `<b>${cookText(d, m)}</b>` : m === 'f' && !e.cook ? '' : av(person(c)) + cookText(d, m)}</span><span class="avs">${ps.map(p => av(p, 26)).join('')}${g ? `<span class="tag" style="margin:0">+${g}</span>` : ''}</span></div>
       ${Object.entries(e.self || {}).filter(([p, v]) => v && ps.some(x => x.id === p)).map(([p]) => `<small>${esc(name(p))} ${p === me() ? 'kochst' : 'kocht'} nur für sich${p === me() ? ' selbst' : ''}</small><br>`).join('').replace('für sich selbst', 'für dich')}
       ${mine && m !== 'f' && (hot || ui.who === id) ? o('ich', 'Ich koche für alle', c === me()) + o('solo', 'Ich koche nur für mich', !!e.self?.[me()]) + o('self', 'Jeder macht sich selbst etwas', c === 'self') : ''}
-      <div class="row" style="margin-top:8px">${c !== 'self' && (k || c === me() || (hot && mine)) ? btn('swapList', r || e.text ? 'Austauschen' : 'Gericht aussuchen', 'txt', `data-id="${id}"`) : ''}${mine && m !== 'f' && !hot && ui.who !== id ? btn('whoCooks', 'Wer kocht?', 'txt', `data-id="${id}"`) : ''}${k ? btn('more', 'Mehr', 'txt', `data-id="${id}"`) : ''}</div>` : '<p class="dim">Niemand eingetragen.</p>' + (k ? btn('more', 'Gäste eintragen', 'txt', `data-id="${id}"`) : '')}</section>`;
+      <div class="row" style="margin-top:8px">${can && nm ? btn('swapList', 'Austauschen', 'txt', `data-id="${id}"`) : ''}${mine && m !== 'f' && !hot && ui.who !== id ? btn('whoCooks', 'Wer kocht?', 'txt', `data-id="${id}"`) : ''}${k ? btn('more', 'Mehr', 'txt', `data-id="${id}"`) : ''}</div>` : ''}</section>`;
   }).join(''));
 }
 function moreSheet(id) {
@@ -304,23 +309,26 @@ function swapFilter() { // Beim Suchen zählt die Kategorie nicht
   document.querySelectorAll('[data-a=swapCat]').forEach(b => b.setAttribute('aria-pressed', !q && b.dataset.v === swapCat));
 }
 
+// Portionen im offenen Rezept: selbst gewählt, sonst so viele, wie mitessen
+const portions = r => ui.portions ?? (ui.slot ? Math.max(1, table(...ui.slot.split('_')).length + guests(ui.slot)) : r.servings || 4);
+const qty = (r, x) => x.q === null ? '' : esc(L.fmtQty(x.q * portions(r) / (r.servings || 4), x.u));
 function recSheet(id, slot) {
   const r = recipe(id); if (!r) return close();
-  const [d, m] = slot ? slot.split('_') : [today()], ps = slot ? table(d, m) : people(), k = isCook() || (slot && cook(d, m) === me());
-  const n = ui.portions ?? (slot ? Math.max(1, ps.length + guests(slot)) : r.servings || 4), a = L.analyze(r, ps, d), my = person(me());
+  const [d, m] = slot ? slot.split('_') : [today()], ps = slot ? table(d, m) : people();
+  const n = portions(r), a = L.analyze(r, ps, d), my = person(me());
   const tri = x => `<span class="tri">${[[1, 'Mag ich'], [0, 'Geht so'], [-1, 'Gar nicht']].map(([v, t]) => `<button type="button" data-a="pref" data-k="${esc(x.key)}" data-n="${esc(x.n)}" data-v="${v}" aria-pressed="${my?.prefs?.[x.key]?.v === v}">${t}</button>`).join('')}</span>`;
   const link = /^https?:\/\//i.test(r.link || '') ? `<a href="${esc(r.link)}" target="_blank" rel="noopener">Zum Original</a>` : '';
   open(r.title, `<div id="hero"></div><p class="dim" style="margin-top:0">${[r.minutes ? esc(r.minutes) + ' Minuten' : '', starTxt(avg(id)), link].filter(Boolean).join(', ')}</p>
     ${btn('cook', 'Jetzt kochen', 'wide', `data-id="${id}"`)}
+    <div class="row pair">${btn('recPhoto', r.hasPhoto || r.thumb ? 'Foto ändern' : 'Foto hinzufügen', 'alt', `data-id="${id}"`)}${btn('recEdit', 'Bearbeiten', 'alt', `data-id="${id}"`)}</div>
     <div class="row" style="margin-top:22px"><h2 class="grow">Zutaten</h2><button type="button" class="x" data-a="por" data-v="-1" aria-label="Weniger Portionen">${svg('minus')}</button><b>${n}</b><button type="button" class="x" data-a="por" data-v="1" aria-label="Mehr Portionen">${svg('plus')}</button></div>
     ${noIng(r) ? '<p class="dim">Noch keine Zutaten eingetragen. Deshalb wird das Rezept nicht von selbst vorgeschlagen.</p>' : ''}<ul class="list">${L.parseLines(r.ingredients).map((x, i) => { const c = a.conflicts.find(q => q.i === i), g = a.fine.find(q => q.i === i), y = { key: L.keyOf(x.n), n: L.baseName(x.n) };
-      return `<li><span class="q">${x.q === null ? '' : esc(L.fmtQty(x.q * n / (r.servings || 4), x.u))}</span><span class="t">${esc(x.n)}</span>${ui.prefs ? tri(y) : ''}${c ? `<button type="button" class="sub ${c.state !== 'ok' ? 'open' : ''}" data-a="swapEdit" data-id="${id}" data-k="${esc(c.key)}" data-n="${esc(y.n)}">${swapText(c)}</button>` : ''}${g ? `<button type="button" class="sub" data-a="swapEdit" data-id="${id}" data-k="${esc(g.key)}" data-n="${esc(y.n)}">Für ${esc(g.who.map(p => p.name).join(' und '))} ist das ok</button>` : ''}</li>`; }).join('')}</ul>
+      return `<li><span class="q">${qty(r, x)}</span><span class="t">${esc(x.n)}</span>${ui.prefs ? tri(y) : ''}${c ? `<button type="button" class="sub ${c.state !== 'ok' ? 'open' : ''}" data-a="swapEdit" data-id="${id}" data-k="${esc(c.key)}" data-n="${esc(y.n)}">${swapText(c)}</button>` : ''}${g ? `<button type="button" class="sub" data-a="swapEdit" data-id="${id}" data-k="${esc(g.key)}" data-n="${esc(y.n)}">Für ${esc(g.who.map(p => p.name).join(' und '))} ist das ok</button>` : ''}</li>`; }).join('')}</ul>
     ${btn('prefs', ui.prefs ? 'Fertig bewertet' : 'Zutaten bewerten', 'txt')}
     <h2 style="margin-top:20px">Zubereitung</h2>${steps(r).length ? `<ol>${steps(r).map(s => `<li><span>${esc(s)}</span></li>`).join('')}</ol>` : '<p class="dim">Noch keine Anleitung eingetragen.</p>'}
     <h2 style="margin-top:22px">Wie schmeckt es dir?</h2>${stars(id, D().ratings[`${id}_${me()}`]?.stars || 0)}
     <small>${people().filter(p => p.id !== me() && D().ratings[`${id}_${p.id}`]?.stars).map(p => `${esc(p.name)} ${D().ratings[`${id}_${p.id}`].stars} ★`).join(', ')}</small>
-    <small>Fünf Sterne heißt Lieblingsrezept.</small>
-    ${k || r.by === me() ? `<div style="margin-top:14px">${btn('recEdit', 'Rezept bearbeiten', 'alt wide', `data-id="${id}"`)}</div>` : ''}`);
+    <small>Fünf Sterne heißt Lieblingsrezept.</small>`);
   if (r.hasPhoto) { const put = u => { const h = $('#hero'); if (h && u?.startsWith('data:image/')) { const im = new Image(); im.className = 'hero'; im.alt = ''; im.src = u; h.replaceChildren(im); } }; if (ui.photoId === id) put(ui.photo); else store.photo(id).then(u => { if (!u) return; ui.photoId = id; ui.photo = u; put(u); }); }
 }
 const steps = r => String(r.steps || '').split('\n').map(s => s.replace(/^\s*(\d+[.)]|[-•])\s*/, '').trim()).filter(Boolean);
@@ -395,8 +403,13 @@ async function shrink(file, max, limit) {
   }
 }
 function cookSheet(id) {
-  const r = recipe(id), st = steps(r), i = ui.step = Math.max(0, Math.min(ui.step, st.length - 1));
-  open(r.title, `<p class="dim">Schritt ${i + 1} von ${st.length}</p><div class="step">${esc(st[i])}</div><div class="row">${btn('step', 'Zurück', 'alt grow', `data-v="-1" ${i ? '' : 'disabled'}`)}${i < st.length - 1 ? btn('step', 'Weiter', 'grow', 'data-v="1"') : btn('close', 'Fertig', 'grow')}</div>`, 'cook');
+  const r = recipe(id), st = steps(r), i = ui.step = Math.max(0, Math.min(ui.step, st.length - 1)), ings = L.parseLines(r.ingredients), now = L.stepNeeds(st, i, ings);
+  const [d, m] = ui.slot ? ui.slot.split('_') : [today()], a = L.analyze(r, ui.slot ? table(d, m) : people(), d), all = ui.allIng || !now.length;
+  const list = l => `<ul class="list">${l.map(k => { const c = a.conflicts.find(x => x.i === k); return `<li><span class="q">${qty(r, ings[k])}</span><span class="t">${esc(ings[k].n)}${c ? `<br><small>${swapText(c)}</small>` : ''}</span></li>`; }).join('')}</ul>`;
+  open(r.title, `<p class="dim" style="margin:0">Schritt ${i + 1} von ${st.length}, für ${portions(r)} ${portions(r) === 1 ? 'Portion' : 'Portionen'}</p><div class="step">${esc(st[i])}</div>
+    ${now.length ? `<section class="card need"><h3>Dafür brauchst du</h3>${list(now)}</section>` : ''}
+    ${ings.length && now.length < ings.length ? `${now.length ? btn('allIng', ui.allIng ? 'Alle Zutaten ausblenden' : 'Alle Zutaten zeigen', 'txt') : '<h3>Alle Zutaten</h3>'}${all ? list(ings.map((_, k) => k)) : ''}` : ''}
+    <div class="row stick">${btn('step', 'Zurück', 'alt grow', `data-v="-1" ${i ? '' : 'disabled'}`)}${i < st.length - 1 ? btn('step', 'Weiter', 'grow', 'data-v="1"') : btn('close', 'Fertig', 'grow')}</div>`, 'cook');
 }
 const RCH = k => `<option value="${k}">${k === 'wort' ? 'andere Zutat …' : L.RULES[k].label}</option>`;
 // Eigene Unverträglichkeiten kann jeder ändern, Namen, Farbe und Entfernen nur der Admin.
@@ -481,17 +494,17 @@ const nav = t => { close(); location.hash = t; };
 
 // ---------- Aktionen ----------
 const A = {
-  close: () => ui.dirty ? sure(close) : close(), yes() { const f = ui.yes; close(); f(); }, tab: d => { if (checkWeek) return leaveCheck(() => { if (history.state?.check) return history.back(); checkWeek = null; draft = null; render(); }); draft = null; if (location.hash === '#' + d.v) { tab = d.v; render(); } else location.hash = d.v; }, who: whoAmI, menu: () => nav('einstellungen'), family: () => show(familySheet), planSet: () => show(planSet), feedback: () => fbSheet(sheet.open && !ui.form && !sheet.classList.contains('cook') ? 'Fenster ' + $('#sheet-t').textContent : $('#top h1').textContent), fbKind: (d, el) => document.querySelectorAll('[data-a=fbKind]').forEach(b => b.setAttribute('aria-pressed', b === el)),
+  close: () => ui.dirty ? sure(leave) : leave(), yes() { const f = ui.yes; close(); f(); }, tab: d => { if (checkWeek) return leaveCheck(() => { if (history.state?.check) return history.back(); checkWeek = null; draft = null; render(); }); draft = null; if (location.hash === '#' + d.v) { tab = d.v; render(); } else location.hash = d.v; }, who: whoAmI, menu: () => nav('einstellungen'), family: () => show(familySheet), planSet: () => show(planSet), feedback: () => fbSheet(sheet.open && !ui.form && !sheet.classList.contains('cook') ? 'Fenster ' + $('#sheet-t').textContent : $('#top h1').textContent), fbKind: (d, el) => document.querySelectorAll('[data-a=fbKind]').forEach(b => b.setAttribute('aria-pressed', b === el)),
   iam: d => { ls.set('ich', d.id); if (pushOn()) pushSave().catch(() => {}); ls.set('ansicht', null); draft = null; checkWeek = null; close(); tab = home(); location.hash = tab; render(); },
   ansicht: d => { ls.set('ansicht', d.v); tab = home(); nav(tab); render(); },
   check: d => leaveCheck(() => { close(); $('#toast').className = ''; if (!checkWeek && !history.state?.check) history.pushState({ check: 1 }, ''); checkWeek = d.w; draft = null; render(); $('#main').scrollTop = 0; }),
   tick: d => { if (Date.now() - painted < 500) return; draft.on[d.k] = !draft.on[d.k]; draft.dirty = true; render(); },
   tickCol: d => { const ks = DAYS.map((_, i) => i).filter(i => L.addDays(draft.w, i) >= today()), on = !ks.every(i => draft.on[i + d.m]); ks.forEach(i => draft.on[i + d.m] = on); draft.dirty = true; render(); },
-  cat: d => { recCat = d.v; render(); }, swapCat: d => { swapCat = d.v; swapFilter(); },
+  cat: d => { recCat = d.v; render(); }, recMeal: d => { recMeal = recMeal === d.v ? '' : d.v; if (!rows('recipes').some(r => inCat(r) && (!recMeal || r.meals?.includes(recMeal)))) recCat = ''; render(); }, swapCat: d => { swapCat = d.v; swapFilter(); },
   asLast: () => { draft.on = fromLast(draft.w); draft.dirty = true; render(); },
   checkSave: () => saveCheck(Object.fromEntries(Object.entries(draft.on).filter(([, v]) => v))), away: () => ask('Die ganze Woche nicht dabei?', 'Ja, bin weg', () => saveCheck({})),
   mine: d => { const w = L.mondayOf(d.d), id = L.checkId(w, me()), c = D().checks[id]; store.merge('checks', id, { on: { [L.weekday(d.d) + d.m]: !isMine(d.d, d.m) }, at: Date.now(), ...(w === thisWeek() || new Date() > L.deadline(w) ? { late: true, seen: false } : c ? {} : { late: false }) }); },
-  day: d => { ui.who = null; show(() => daySheet(d.d)); }, whoCooks: d => { ui.who = d.id; refresh(); }, more: d => show(() => moreSheet(d.id)),
+  day: d => { ui.who = null; show(() => daySheet(d.d), null); }, whoCooks: d => { ui.who = d.id; refresh(); }, more: d => show(() => moreSheet(d.id)),
   cookSet: d => { const e = D().plan[d.id] || {}, my = me(), self = { [my]: d.v === 'solo' ? !e.self?.[my] : false };
     store.merge('plan', d.id, { self, ...(d.v === 'solo' ? {} : { cook: d.v === 'ich' ? (e.cook === my ? null : my) : e.cook === 'self' ? null : 'self' }) }); ui.who = d.id; },
   pushInfo: () => show(pushSheet), pushLater: () => { ls.set('pushSpaeter', thisWeek()); render(); },
@@ -504,7 +517,7 @@ const A = {
   slotSet: d => { const old = D().plan[d.id]; store.set('plan', d.id, { ...keepCook(d.id), recipeId: d.r, locked: true }); changed(old); A.day({ d: d.id.slice(0, 10) }); },
   slotClear: d => { const old = D().plan[d.id]; store.set('plan', d.id, keepCook(d.id)); A.day({ d: d.id.slice(0, 10) }); if (old.shopped) changed(old); else toast('Mahlzeit geleert.', 'Rückgängig', () => store.set('plan', d.id, old)); },
   rec: d => { ui.portions = null; ui.prefs = false; ui.rec = d.id; ui.slot = d.slot; show(() => recSheet(d.id, d.slot)); },
-  por: d => { const r = recipe(ui.rec), base = ui.portions ?? (ui.slot ? Math.max(1, table(...ui.slot.split('_')).length + guests(ui.slot)) : r.servings || 4); ui.portions = Math.max(1, base + +d.v); refresh(); },
+  por: d => { const r = recipe(ui.rec), base = portions(r); ui.portions = Math.max(1, base + +d.v); refresh(); },
   prefs: () => { ui.prefs = !ui.prefs; refresh(); },
   pref: d => { const cur = D().people[me()].prefs?.[d.k]?.v, v = cur === +d.v ? null : +d.v; store.merge('people', me(), { prefs: { [d.k]: { v, n: d.n } } }); },
   rate: d => { const id = `${d.id}_${me()}`; if (D().ratings[id]?.stars === +d.v) store.del('ratings', id); else store.set('ratings', id, { stars: +d.v }); },
@@ -514,6 +527,11 @@ const A = {
   recNew: () => recForm(), impGo: () => importText($('#imp').value),
   impPaste: async () => { try { const t = await navigator.clipboard.readText(); if (!t.trim()) throw 0; $('#imp').value = t; importText(t); } catch { $('#imp').focus(); $('#impmsg').textContent = 'Lange in das Feld tippen und „Einfügen“ wählen, danach „Übernehmen“.'; } },
   recEdit: d => recForm(d.id),
+  recPhoto: d => { // eigenes Feld, damit ein Abgleich im Hintergrund die Auswahl nicht wegräumt
+    const el = document.createElement('input'); el.type = 'file'; el.accept = 'image/*';
+    el.onchange = async () => { const f = el.files[0]; if (!f) return; try { const full = await shrink(f, 1200, 700000), thumb = await shrink(f, 280, 30000); store.setPhoto(d.id, full); ui.photoId = null; store.merge('recipes', d.id, { thumb, hasPhoto: true }); ui.photoId = d.id; ui.photo = full; refresh(); toast('Foto gespeichert.'); } catch { toast('Dieses Bild lässt sich nicht öffnen. Versuch ein JPG oder einen Screenshot.'); } };
+    el.click();
+  },
   recDel: d => ask('Rezept endgültig löschen?', 'Löschen', () => {
     for (const [id, e] of Object.entries({ ...D().plan })) if (e.recipeId === d.id) store.set('plan', id, keepCook(id));
     for (const w of rows('wishes')) if (w.recipeId === d.id) store.del('wishes', w.id);
@@ -521,9 +539,9 @@ const A = {
     if (recipe(d.id).hasPhoto) store.setPhoto(d.id, null); store.del('recipes', d.id); toast('Rezept gelöscht.');
   }),
   samples: () => { RECIPES.forEach(r => store.set('recipes', newId(), { ...r, at: Date.now() })); toast('Zehn Beispielrezepte geladen.'); },
-  cook: async d => { if (!steps(recipe(d.id)).length) return toast('Dieses Rezept hat noch keine Anleitung.'); ui.step = 0; show(() => cookSheet(d.id)); try { ui.wake = await navigator.wakeLock?.request('screen'); } catch { /* Display darf ausgehen */ } },
-  step: d => { ui.step += +d.v; refresh(); },
-  swapEdit: d => swapEdit(d.id, d.k, d.n), swapReset: d => { store.merge('recipes', d.id, { swaps: { [d.k]: null } }); A.rec(d.slot ? d : { id: d.id, slot: ui.slot }); },
+  cook: async d => { if (!steps(recipe(d.id)).length) return toast('Dieses Rezept hat noch keine Anleitung.'); ui.step = 0; ui.allIng = false; show(() => cookSheet(d.id)); try { ui.wake = await navigator.wakeLock?.request('screen'); } catch { /* Display darf ausgehen */ } },
+  step: d => { ui.step += +d.v; refresh(); sheet.scrollTop = 0; }, allIng: () => { ui.allIng = !ui.allIng; refresh(); },
+  swapEdit: d => swapEdit(d.id, d.k, d.n), swapReset: d => { store.merge('recipes', d.id, { swaps: { [d.k]: null } }); leave(); },
   rules: () => personForm(me()), hell: d => { ls.set('hell', d.v || null); render(); }, farbe: d => store.merge('settings', 'haushalt', { farbe: d.v }),
   tasteMode: d => { tasteMode = +d.v; render(); }, taste: d => setTaste(d.k, d.n),
   fav: d => { const id = `${d.id}_${me()}`; if (D().ratings[id]?.stars === 5) store.del('ratings', id); else store.set('ratings', id, { stars: 5 }); },
@@ -573,9 +591,9 @@ const S = {
     const r = { ...old, title: f.get('title').trim(), minutes: +f.get('minutes') || null, servings: +f.get('servings') || 4, meals, cat: f.get('cat'), ingredients: f.get('ingredients').trim(), steps: f.get('steps').trim(), link: f.get('link').trim(), sample: false };
     if (ui.newPhoto) { r.thumb = ui.newPhoto.thumb; r.hasPhoto = true; store.setPhoto(id, ui.newPhoto.full); ui.photoId = null; }
     store.set('recipes', id, r); if (!d.id) ls.set('entwurf', null);
-    A.rec({ id }); toast('Rezept gespeichert.');
+    if (d.id && ui.up) leave(); else A.rec({ id }); toast('Rezept gespeichert.');
   },
-  swapSave(f, d) { store.merge('recipes', d.id, { swaps: { [d.k]: { to: (f.get('to') || '').trim(), mode: f.get('mode'), ok: Object.fromEntries(people().map(p => [p.id, f.getAll('ok').includes(p.id) ? L.okRules(d.n, p, today()) : null])) } } }); const s = ui.slot; A.rec({ id: d.id, slot: s }); },
+  swapSave(f, d) { store.merge('recipes', d.id, { swaps: { [d.k]: { to: (f.get('to') || '').trim(), mode: f.get('mode'), ok: Object.fromEntries(people().map(p => [p.id, f.getAll('ok').includes(p.id) ? L.okRules(d.n, p, today()) : null])) } } }); leave(); },
   personSave(f, d) {
     readRules(); const rules = ui.rules.filter(r => r.id !== 'wort' || r.word?.trim()), o = { ...(f.has('name') ? { name: f.get('name').trim(), color: f.get('color') } : {}), ok: f.get('ok').trim(), rules };
     if (rules.some(r => r.from && r.to && r.to < r.from)) return toast('Das Ende liegt vor dem Anfang. Bitte den Zeitraum prüfen.');

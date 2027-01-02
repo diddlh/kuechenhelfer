@@ -116,3 +116,15 @@ test('Ist ok: gilt je Person und nur für die genannte Unverträglichkeit', () =
   const F2 = { ...F, rules: [...F.rules, { id: 'wort', word: 'Honig' }] };
   assert.equal(L.analyze(r, [F2], D).conflicts.length, 1);
 });
+test('Kochen: Zutaten zum Schritt', () => {
+  const g = L.parseLines('500 g Kartoffeln\n6 Eier\n200 g Hüttenkäse\n1 rote Zwiebel, gewürfelt\n2 EL Olivenöl\n1 TL Paprikapulver\n1 Paprika\nSalz\n100 g Tomatenmark\n2 Tomaten');
+  const n = (s, i = 0) => L.stepNeeds([].concat(s), i, g).map(k => L.baseName(g[k].n));
+  assert.deepEqual(n('Kartoffeln schälen und in Öl anbraten.'), ['Kartoffeln', 'Olivenöl']);
+  assert.deepEqual(n('Eier mit dem Käse verquirlen, salzen.'), ['Eier', 'Hüttenkäse', 'Salz']);
+  assert.deepEqual(n('Paprika und Zwiebelwürfel dazugeben'), ['rote Zwiebel', 'Paprika']);
+  assert.deepEqual(n('Tomatenmark einrühren'), ['Tomatenmark']);
+  assert.deepEqual(n('Im Ofen 20 Minuten backen.'), []);
+  assert.equal(n('Alle Zutaten zusammen mischen').length, 10);
+  assert.ok(!n(['Kartoffeln kochen', 'Die restlichen Zutaten unterheben'], 1).includes('Kartoffeln'));
+  assert.ok(n('Mit den Gewürzen abschmecken').includes('Paprikapulver'));
+});

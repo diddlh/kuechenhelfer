@@ -88,3 +88,10 @@ h1{font-size:clamp(19px,5.9vw,25px)}.two-b .btn{font-size:clamp(14px,4vw,16px)}
 @media (prefers-reduced-motion:reduce){.ring i{animation:puls 2s infinite}.bar i{width:100%;animation:puls 2s infinite}}
 .note{margin-top:12px;padding:12px 16px;border-radius:14px;background:var(--tint);font-weight:600}.note.warn{background:var(--warm);color:var(--wi)}
 #toast{pointer-events:none}#toast button{pointer-events:auto}
+.pair{margin-top:8px;gap:8px}.pair .btn{flex:1;padding-inline:8px}
+.mealc{padding:12px 18px 14px}.mealc h3{margin:0;font-size:16px;font-weight:600}.mealc h3 small{display:block;font-weight:400}
+.dish{display:flex;gap:16px;align-items:center;width:100%;min-height:96px;margin-top:8px;padding:10px 14px;border:0;border-radius:18px;background:var(--bg);color:var(--ink);text-align:left}.dish b{display:block;font-size:22px;line-height:1.2}.dish small{display:block;margin-top:4px}.dish.none{min-height:64px;background:none;border:1.5px dashed var(--bo);color:inherit}.dish.none b{font-size:17px}.dish.none>svg{width:24px;height:24px}
+.card.mine{padding:2px 18px;margin-bottom:12px}.card.mine .go{border:0}
+.cook .step{min-height:0;padding:20px 0 24px}.need{padding:14px 20px}.need h3{margin:0 0 2px}.need li:last-child{border:0}.need .list{font-size:19px}.cook .stick{margin-top:18px;padding-bottom:12px}
+.catrow{display:flex;align-items:center;margin-top:12px}.catrow .cats{flex:1;min-width:0;margin:0 -20px 0 0;padding:0 20px 0 10px}.mf{display:flex;gap:5px;flex:none}.mf button{width:40px;height:44px;border:1px solid var(--bo);border-radius:14px;background:none;padding:0;font-size:15px;font-weight:600}.mf [aria-pressed=true]{background:var(--ac);border-color:transparent;color:var(--on)}
+.mealc h3 .btn{padding:0;min-height:32px;margin-bottom:-6px;font-size:15px}.cook .in{min-height:100%;display:flex;flex-direction:column}.cook .in>*{flex:none}.cook .in>.txt{align-self:flex-start}.cook .in>.stick{margin-top:auto}

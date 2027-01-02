@@ -54,6 +54,9 @@ Die Zeiten stehen ganz oben in `Code.gs` bei `ZEITEN`.
 - **Kopieren:** Rezepte > **+** > **Einfügen**.
 - **Screenshots:** Aus der Galerie teilen oder bei **+** auf „Screenshots lesen“ tippen. Das klappt auch bei Instagram, das seinen Text meist nicht hergibt.
 
+## Kochen
+„Jetzt kochen“ zeigt je Schritt die Zutaten, die dort vorkommen. Steht im Schritt „alle Zutaten“, erscheinen alle. Ein Rezept bearbeiten und ein Foto hinzufügen kann jeder, direkt oben im Rezept.
+
 ## Kleine Mengen sind ok
 Im Rezept unter der Zutat auf den Hinweis tippen und „Ist ok für …“ anhaken. Das gilt nur für dieses Rezept, diese Person und diese Unverträglichkeit.
 
