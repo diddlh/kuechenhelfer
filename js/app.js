@@ -36,6 +36,7 @@ const adminId = () => { const a = settings().admin; return D().people[a] ? a : p
 // Am gemeinsamen Haushalt hängt der Admin zusätzlich am Google-Konto: Nur den Namen zu wechseln reicht nicht.
 const isAdmin = () => me() === adminId() && (store.kind !== 'cloud' || !settings().adminUid || settings().adminUid === user?.uid);
 const myStars = rid => D().ratings[`${rid}_${me()}`]?.stars;
+const wishes = () => rows('wishes').filter(w => L.openWish(w, D().plan, today()));
 const inCat = r => !recCat || (recCat === 'lieb' ? myStars(r.id) === 5 : L.catOf(r) === recCat);
 const liebChip = list => { const n = list.filter(r => myStars(r.id) === 5).length; return n ? [['lieb', '★ Lieblinge', n]] : []; };
 const thisWeek = () => L.mondayOf(today());
@@ -49,6 +50,7 @@ const cook = (d, m) => L.cookOf(D().plan[L.slotId(d, m)], mainCook(), inList(d, 
 const needCook = (d, m) => m !== 'f' && inList(d, m).length > 0 && !cook(d, m);
 const cookText = (d, m) => { const c = cook(d, m); return c === 'self' ? 'Jeder für sich' : !c ? `${esc(D().people[mainCook()]?.name)} ist nicht da. Wer kocht?` : c === me() ? 'Du kochst' : `${esc(D().people[c]?.name || 'Jemand')} kocht`; };
 const dish = (d, m) => { const e = D().plan[L.slotId(d, m)]; return e?.cook === 'self' ? null : e?.recipeId ? recipe(e.recipeId) : null; };
+const planned = id => { const k = Object.keys(D().plan).filter(k => D().plan[k].recipeId === id && D().plan[k].cook !== 'self' && k.slice(0, 10) >= today()).sort()[0]; return k ? `Steht am ${dayName(k.slice(0, 10))} auf dem Plan` : 'Für die Planung vorgemerkt'; };
 const dishName = (d, m) => { const e = D().plan[L.slotId(d, m)]; return e?.cook === 'self' ? 'Jeder für sich' : dish(d, m)?.title || e?.text || ''; };
 const ratings = () => Object.fromEntries(Object.entries(D().ratings).map(([k, v]) => [k, v.stars]));
 const avg = rid => { const s = people().map(p => D().ratings[`${rid}_${p.id}`]?.stars).filter(Boolean); return s.length ? s.reduce((a, b) => a + b) / s.length : 0; };
@@ -60,6 +62,7 @@ function forMe(r, d, m) { // "mit Tofu" nur, wenn es mich betrifft
 // ---------- Bausteine ----------
 const I = {
   woche: '<rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 10h16M8 3v4M16 3v4"/>', lust: '<path d="M12 20s-7.500-4.600-7.500-10.200A4.300 4.300 0 0 1 12 7.200a4.300 4.300 0 0 1 7.500 2.600C19.500 15.400 12 20 12 20z"/>',
+  kamera: '<path d="M4 8h4l1.500-2.500h5L16 8h4v11H4z"/><circle cx="12" cy="13" r="3.300"/>', bild: '<rect x="4" y="5" width="16" height="14" rx="2"/><path d="M4 16l5-5 4 4 2.500-2.500L20 17"/>',
   einkauf: '<path d="M5 8h14l-1 12H6z"/><path d="M9 8a3 3 0 0 1 6 0"/>', rezepte: '<path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z"/><path d="M5 17a3 3 0 0 1 3-3h11"/>',
   fb: '<path d="M5 5h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-7l-4.500 3.500V17H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z"/><path d="M8 9.500h8M8 12.500h5"/>', back: '<path d="M14.500 6l-6 6 6 6"/>',
   ok: '<path d="M5 12.500l4.500 4.500L19 7.500"/>', plus: '<path d="M12 5v14M5 12h14"/>', x: '<path d="M7 7l10 10M17 7L7 17"/>', minus: '<path d="M5 12h14"/>', edit: '<path d="M5 19l1-4L16 5l3 3L9 18z"/><path d="M14 7l3 3"/>',
@@ -120,13 +123,13 @@ const views = {
       }).join('')}<div style="margin-top:12px">${btn('check', 'Meine Häkchen ändern', 'alt wide', `data-w="${thisWeek()}"`)}</div>`;
   },
   lust() {
-    const open = rows('shopping').filter(x => !x.done && x.src === 'hand').sort((a, b) => b.at - a.at).slice(0, 5), w = rows('wishes');
+    const open = rows('shopping').filter(x => !x.done && x.src === 'hand').sort((a, b) => b.at - a.at).slice(0, 5), w = wishes();
     const all = rows('recipes'), list = all.filter(inCat).sort((a, b) => avg(b.id) - avg(a.id) || a.title.localeCompare(b.title, 'de'));
     return `<section class="card"><h2 style="margin-bottom:10px">Fehlt etwas im Haus?</h2><form class="add" data-s="shopAdd"><input id="shopq" autocomplete="off" placeholder="z. B. Hafermilch" aria-label="Was fehlt?" style="border:0"><button class="btn" aria-label="Auf die Einkaufsliste">${svg('plus')}</button></form>${open.length ? `<div class="chips">${open.map(x => `<span class="chip">${av(person(x.by), 20)}${esc(x.n)}</span>`).join('')}</div>` : ''}</section>
-      <h2 style="margin:24px 0 12px">Worauf hast du Lust?</h2>${all.length ? catBar(all, recCat, 'cat', liebChip(all)) : ''}
+      <h2 style="margin:24px 0 2px">Worauf hast du Lust?</h2><small>Herz antippen: Der Wunsch wird beim nächsten Planen bevorzugt, wenn das Gericht für alle passt.</small>${all.length ? catBar(all, recCat, 'cat', liebChip(all)) : ''}
       ${list.map(r => { const on = w.some(x => x.recipeId === r.id && x.by === me()), no = D().ratings[`${r.id}_${me()}`]?.stars === 1;
-        return `<div class="item">${plate(r)}<button type="button" class="mid" data-a="rec" data-id="${r.id}"><b>${esc(r.title)}</b></button><button type="button" class="rd no" data-a="dislike" data-id="${r.id}" aria-pressed="${no}" aria-label="${esc(r.title)}: mag ich nicht">${svg('x')}</button><button type="button" class="rd" data-a="wish" data-id="${r.id}" aria-pressed="${on}" aria-label="${esc(r.title)}: hab ich Lust drauf">${svg('lust')}</button></div>`; }).join('') || '<p class="dim">Sobald Rezepte eingetragen sind, kannst du hier wählen.</p>'}
-      <form class="add" data-s="wishAdd" style="margin-top:16px"><input id="wishq" autocomplete="off" placeholder="Etwas anderes, z. B. Lasagne" aria-label="Anderer Wunsch"><button class="btn" aria-label="Wünschen">${svg('plus')}</button></form>
+        return `<div class="item">${plate(r)}<button type="button" class="mid" data-a="rec" data-id="${r.id}"><b>${esc(r.title)}</b>${on ? `<small>${planned(r.id)}</small>` : ''}</button><button type="button" class="rd no" data-a="dislike" data-id="${r.id}" aria-pressed="${no}" aria-label="${esc(r.title)}: mag ich nicht">${svg('x')}</button><button type="button" class="rd" data-a="wish" data-id="${r.id}" aria-pressed="${on}" aria-label="${esc(r.title)}: hab ich Lust drauf">${svg('lust')}</button></div>`; }).join('') || '<p class="dim">Sobald Rezepte eingetragen sind, kannst du hier wählen.</p>'}
+      <form class="add" data-s="wishAdd" style="margin-top:16px"><input id="wishq" autocomplete="off" placeholder="Etwas anderes, z. B. Lasagne" aria-label="Anderer Wunsch"><button class="btn" aria-label="Wünschen">${svg('plus')}</button></form><small>Wünsche ohne Rezept sieht, wer plant. Von selbst eingeplant werden sie nicht.</small>
       <div class="chips">${w.filter(x => x.text).map(x => `<button type="button" class="chip" style="border:0;background:var(--card);min-height:44px" data-a="wishDel" data-id="${x.id}" aria-label="Wunsch ${esc(x.text)} entfernen">${av(person(x.by), 20)}${esc(x.text)}${svg('x')}</button>`).join('')}</div>`;
   },
   plan() {
@@ -137,6 +140,7 @@ const views = {
       <section class="card mine">${(c => go('check', 'Wann esse ich mit?', `data-w="${w}"`, c ? (k => k ? `${k} ${k === 1 ? 'Mahlzeit' : 'Mahlzeiten'} angehakt, hier ändern` : 'Diese Woche nicht dabei, hier ändern') (Object.values(c.on || {}).filter(Boolean).length) : 'Noch nicht eingetragen'))(D().checks[L.checkId(w, me())])}</section>
       ${miss.length ? `<section class="card row"><span class="grow"><b>${all - miss.length} von ${all} haben eingetragen</b><br>${esc(miss.map(p => p.name).join(' und '))} ${miss.length === 1 ? 'fehlt' : 'fehlen'} noch${closed ? ' und ' + (miss.length === 1 ? 'ist' : 'sind') + ' nicht eingeplant' : ', Schluss ist Freitag 18 Uhr'}</span><span class="avs">${miss.map(p => av(p, 40)).join('')}</span></section>` : ''}
       ${late.length ? `<section class="card row"><span class="grow">Nach Schluss geändert: <b>${esc(late.join(', '))}</b></span>${btn('seen', 'Gesehen', 'txt', `data-w="${w}"`)}</section>` : ''}
+      ${(t => t.length ? `<p class="dim" style="margin:0 0 10px">Gewünscht, noch ohne Rezept: ${esc(t.map(x => `${x.text} (${name(x.by)})`).join(', '))}</p>` : '')(wishes().filter(x => x.text))}
       ${!rows('recipes').length ? `<div class="empty">${plate({ title: 'curry' })}<h2>Zuerst ein paar Rezepte</h2><p>Daraus schlägt die App die Woche vor.</p><div class="row" style="justify-content:center">${btn('recNew', 'Rezept eintragen')}${isCook() ? btn('samples', 'Beispiele laden', 'alt') : ''}</div></div>` : ds.map(d => {
         const hot = needCook(d, 'a'), r = dish(d, 'a'), ps = inList(d, 'a'), l = dishName(d, 'm'), pre = Object.entries(D().plan).find(([k, e]) => e.cookOn === d && k.slice(0, 10) !== d && e.recipeId && recipe(e.recipeId));
         const sub = [L.holiday(d), hot || cook(d, 'a') !== mainCook() && cook(d, 'a') !== 'self' && ps.length ? cookText(d, 'a') : '', r ? fitText(r, table(d, 'a'), d) : '', inList(d, 'm').length ? `Mittag: ${esc(l || 'offen')}` : '', pre ? `Vorkochen: ${esc(recipe(pre[1].recipeId).title)}` : ''].filter(Boolean);
@@ -154,7 +158,7 @@ const views = {
   rezepte() {
     const q = recQ.toLowerCase(), total = rows('recipes').length, all = rows('recipes').filter(r => !recMeal || r.meals?.includes(recMeal)), list = all.filter(r => q ? (r.title + ' ' + r.ingredients).toLowerCase().includes(q) : inCat(r)).sort((a, b) => a.title.localeCompare(b.title, 'de'));
     return `<div class="add"><input id="recq" type="search" data-i="recq" placeholder="Name oder Zutat" aria-label="Rezepte suchen" value="${esc(recQ)}"><button type="button" class="btn" data-a="recNew" aria-label="Neues Rezept">${svg('plus')}</button></div>${total ? `<div class="catrow"><div class="mf" role="group" aria-label="Mahlzeit">${MS.map(m => `<button type="button" data-a="recMeal" data-v="${m}" aria-pressed="${recMeal === m}" aria-label="Nur ${MN[m]}">${m.toUpperCase()}</button>`).join('')}</div>${all.length && !q ? catBar(all, recCat, 'cat', liebChip(all)) : ''}</div>` : ''}<div style="margin-top:14px">
-      ${list.map(r => { const n = rows('wishes').filter(w => w.recipeId === r.id).length, f = L.analyze(r, people(), today()).status; return `<button type="button" class="item" style="width:100%;border-width:1px 0 0;background:none;text-align:left" data-a="rec" data-id="${r.id}">${plate(r)}<span class="mid"><b>${esc(r.title)}</b><small>${[r.minutes ? r.minutes + ' Min.' : '', starTxt(avg(r.id)), n ? `${n} ${n === 1 ? 'Wunsch' : 'Wünsche'}` : ''].filter(Boolean).join(', ')}</small>${f === 'offen' || f === 'nein' ? '<br>' + fitText(r, people(), today()) : ''}</span></button>`; }).join('')
+      ${list.map(r => { const n = wishes().filter(w => w.recipeId === r.id).length, f = L.analyze(r, people(), today()).status; return `<button type="button" class="item" style="width:100%;border-width:1px 0 0;background:none;text-align:left" data-a="rec" data-id="${r.id}">${plate(r)}<span class="mid"><b>${esc(r.title)}</b><small>${[r.minutes ? r.minutes + ' Min.' : '', starTxt(avg(r.id)), n ? `${n} ${n === 1 ? 'Wunsch' : 'Wünsche'}` : ''].filter(Boolean).join(', ')}</small>${f === 'offen' || f === 'nein' ? '<br>' + fitText(r, people(), today()) : ''}</span><span class="mk" role="img" aria-label="Passt zu ${esc(MS.filter(m => r.meals?.includes(m)).map(m => MN[m]).join(', '))}">${MS.map(m => `<i class="${r.meals?.includes(m) ? 'on' : ''}"></i>`).join('')}</span></button>`; }).join('')
       || (total ? '<p class="empty">Dazu gibt es kein Rezept.</p>' : `<div class="empty">${plate({ title: 'pasta' })}<h2>Euer Kochbuch ist noch leer</h2><p>Trag das erste Rezept ein oder probier es mit zehn Beispielen.</p><div class="row" style="justify-content:center">${btn('recNew', 'Rezept eintragen')}${isCook() ? btn('samples', 'Beispiele laden', 'alt') : ''}</div></div>`)}</div>`;
   },
   einstellungen() {
@@ -294,11 +298,11 @@ function moreSheet(id) {
 }
 function scored(d, m) {
   const uses = {}; for (const [id, e] of Object.entries(D().plan)) if (e.recipeId && id !== L.slotId(d, m)) (uses[e.recipeId] ||= []).push(id.split('_')[0]);
-  const ctx = { persons: table(d, m), date: d, meal: m, ratings: ratings(), wishes: new Set(rows('wishes').map(w => w.recipeId)), uses, maxMinutes: needCook(d, m) || cook(d, m) !== mainCook() ? 30 : settings().maxMinutes };
+  const ctx = { persons: table(d, m), date: d, meal: m, ratings: ratings(), wishes: new Set(wishes().map(w => w.recipeId)), uses, maxMinutes: needCook(d, m) || cook(d, m) !== mainCook() ? 30 : settings().maxMinutes };
   return rows('recipes').map(r => ({ r, s: L.score(r, ctx) })).sort((a, b) => b.s - a.s || a.r.title.localeCompare(b.r.title, 'de'));
 }
 function swapSheet(id) {
-  const [d, m] = id.split('_'), w = rows('wishes'), list = scored(d, m); swapCat = 'top';
+  const [d, m] = id.split('_'), w = wishes(), list = scored(d, m); swapCat = 'top';
   const fit = list.filter(({ r }) => r.meals?.includes(m) && !noIng(r) && !['nein', 'offen'].includes(L.analyze(r, table(d, m), d).status)).slice(0, 5).map(x => x.r.id);
   form('swap', `${dayName(d)}, ${MN[m]}`, `<form class="add" data-s="slotText" data-id="${id}"><input id="slott" autocomplete="off" placeholder="Suchen oder eintragen, z. B. Reste" data-i="filter" aria-label="Rezept suchen oder freien Text eintragen"><button class="btn" aria-label="So eintragen">${svg('ok')}</button></form>${list.length ? catBar(list.map(x => x.r), 'top', 'swapCat', [['top', 'Passt gut', 0]]) : '<p class="dim">Noch keine Rezepte. Schreib einfach hinein, was es gibt.</p>'}<div id="opts">${list.map(({ r }) => { const who = w.filter(x => x.recipeId === r.id).map(x => D().people[x.by]?.name).filter(Boolean); return `<button type="button" class="item" style="width:100%;border-width:1px 0 0;background:none;text-align:left" data-a="slotSet" data-id="${id}" data-r="${r.id}" data-cat="${L.catOf(r)}" data-top="${fit.includes(r.id) ? 1 : ''}" data-t="${esc((r.title + ' ' + r.ingredients).toLowerCase())}">${plate(r)}<span class="mid"><b>${esc(r.title)}</b><small>${[r.minutes ? r.minutes + ' Min.' : '', who.length ? 'Wunsch von ' + esc(who.join(', ')) : '', fitText(r, table(d, m), d)].filter(Boolean).join(', ')}</small></span></button>`; }).join('')}</div>`);
   swapFilter();
@@ -350,7 +354,7 @@ function swapEdit(id, key, n) {
 }
 function recForm(id, pre = {}) {
   const r = id ? recipe(id) : { meals: ['a'], servings: 4, ...JSON.parse(ls.get('entwurf') || '{}'), ...pre };
-  form(id ? 'rec' : 'recneu', id ? 'Rezept bearbeiten' : 'Neues Rezept', `${id ? '' : `<section class="card"><label class="f" style="margin:0">Link oder kopierter Text<textarea id="imp" rows="3" placeholder="Aus Instagram, Pinterest oder einer Webseite" style="min-height:80px"></textarea></label><div class="row" style="margin-top:8px">${btn('impPaste', 'Einfügen', 'grow')}${btn('impGo', 'Übernehmen', 'alt', 'style="background:var(--bg)"')}</div>${canRead() ? `<label class="btn alt wide" style="background:var(--bg);display:grid;place-items:center;margin-top:8px;cursor:pointer">Screenshots lesen<input type="file" id="impf" accept="image/*" multiple data-c="impf" class="vh"></label>` : ''}<p id="impmsg" class="dim" role="status" style="margin-bottom:0">Oder in der anderen App auf Teilen tippen und Küchenhelfer wählen.</p></section>`}<form data-s="recSave" data-id="${id || ''}" id="recform">
+  form(id ? 'rec' : 'recneu', id ? 'Rezept bearbeiten' : 'Neues Rezept', `${id ? '' : `<section class="card"><label class="f" style="margin:0">Link oder kopierter Text<textarea id="imp" rows="3" placeholder="Aus Instagram, Pinterest oder einer Webseite" style="min-height:80px"></textarea></label><div class="row" style="margin-top:8px">${btn('impPaste', 'Einfügen', 'grow')}${btn('impGo', 'Übernehmen', 'alt', 'style="background:var(--bg)"')}</div>${canRead() ? `<div class="row pair">${[['impc', `${svg('kamera')}Kamera`, 'capture="environment"'], ['impf', `${svg('bild')}Screenshots`, 'multiple']].map(([k, t, x]) => `<label class="btn alt pic">${t}<input type="file" id="${k}" accept="image/*" ${x} data-c="${k}" class="vh" aria-label="${k === 'impc' ? 'Rezept mit der Kamera fotografieren und lesen' : 'Screenshots lesen'}"></label>`).join('')}</div>` : ''}<p id="impmsg" class="dim" role="status" style="margin-bottom:0">${canRead() ? 'Fotografiere ein Rezept aus einem Kochbuch oder einer Zeitschrift, oder teile es aus einer anderen App.' : 'Oder in der anderen App auf Teilen tippen und Küchenhelfer wählen.'}</p></section>`}<form data-s="recSave" data-id="${id || ''}" id="recform">
     <label class="f">Name<input id="rt" name="title" required value="${esc(r.title)}"></label>
     <label class="f">Foto<input type="file" id="rp" accept="image/*" data-c="photo" style="display:block"></label><div id="prev">${r.thumb ? plate(r, 90) : ''}</div>
     <div class="row"><label class="f grow">Dauer in Minuten<input id="rm" name="minutes" type="number" inputmode="numeric" min="1" max="999" value="${esc(r.minutes)}"></label><label class="f grow">Portionen<input id="rs" name="servings" type="number" inputmode="numeric" min="1" max="30" required value="${esc(r.servings)}"></label></div>
@@ -360,21 +364,21 @@ function recForm(id, pre = {}) {
     <label class="f">Anleitung, ein Schritt pro Zeile<textarea id="ra" name="steps" rows="7">${esc(r.steps)}</textarea></label>
     <label class="f">Link zum Original<input id="rl" name="link" type="url" inputmode="url" placeholder="https://" value="${esc(r.link)}"></label>
     <div class="row acts"><button class="btn grow">Rezept speichern</button>${id ? btn('recDel', 'Löschen', 'txt', `data-id="${id}"`) : ''}</div></form>`);
-  ui.newPhoto = null;
+  ui.newPhoto = null; ui.shots = []; ui.auto = {};
 }
 // Link, Text oder Screenshots übernehmen. Ausgefüllte Felder bleiben stehen.
 const canRead = () => store.kind === 'cloud' && !!helferUrl;
-async function importText(text, files = []) {
-  const msg = (t, k = '') => { const m = $('#impmsg'); if (m) { m.textContent = t; m.className = k || 'dim'; m.scrollIntoView({ block: 'nearest' }); } }, set = (i, v) => { const el = $(i); if (el && v && !el.value.trim()) el.value = v; };
+async function importText(text, files = [], cam = false) {
+  const msg = (t, k = '') => { const m = $('#impmsg'); if (m) { m.textContent = t; m.className = k || 'dim'; m.scrollIntoView({ block: 'nearest' }); } }, set = (i, v) => { const el = $(i); if (el && v && !el.value.trim()) { el.value = v; ui.auto[i] = el.value; } };
   const put = x => { set('#rt', x.title); set('#rm', x.minutes); set('#ri', x.ingredients); set('#ra', x.steps); set('#rl', x.link); if (x.servings) $('#rs').value = x.servings; $('#recform').dispatchEvent(new Event('input', { bubbles: true })); };
   const a = L.readRecipe(text), insta = /instagram\.com/i.test(text), need = () => $('#ri') && !$('#ri').value.trim(), smart = canRead() && (files.length || a.link || text.length > 60);
   if (!a.link && !a.title && !files.length) return msg('Hier steht noch nichts zum Übernehmen.');
   // Anderer Link, anderes Rezept: Reste eines alten Entwurfs nicht vermischen
   if (a.link && $('#rl').value.trim() && $('#rl').value.trim() !== a.link) { for (const i of ['#rt', '#rm', '#ri', '#ra', '#rl']) $(i).value = ''; ui.newPhoto = null; $('#prev').innerHTML = ''; }
   if (!smart || a.ingredients) { put(a); if (!need() && !files.length) return msg('Übernommen. Bitte kurz durchsehen.'); } else put({ link: a.link });
-  const hint = files.length ? 'Auf den Bildern war kein Rezept zu erkennen. Die Zutatenliste muss gut lesbar sein.' : canRead() ? (insta ? 'Instagram gibt den Text nicht her. Mach Screenshots vom Text mit den Zutaten und tippe auf „Screenshots lesen“.' : 'Auf der Seite war kein Rezept zu finden. Mach Screenshots davon und tippe auf „Screenshots lesen“.') : a.link ? 'Der Link ist gespeichert. Kopiere ' + (insta ? 'in Instagram den Beitragstext' : 'die Zutaten von der Seite') + ' und füge ihn hier auch ein.' : 'Zutaten waren nicht zu erkennen. Bitte unten eintragen.';
+  const hint = cam ? 'Auf dem Foto war kein Rezept zu erkennen. Geh näher heran, mit gutem Licht und ohne Schatten.' : files.length ? 'Auf den Bildern war kein Rezept zu erkennen. Die Zutatenliste muss gut lesbar sein.' : canRead() ? (insta ? 'Instagram gibt den Text nicht her. Mach Screenshots vom Text mit den Zutaten und tippe auf „Screenshots“.' : 'Auf der Seite war kein Rezept zu finden. Mach Screenshots davon und tippe auf „Screenshots“.') : a.link ? 'Der Link ist gespeichert. Kopiere ' + (insta ? 'in Instagram den Beitragstext' : 'die Zutaten von der Seite') + ' und füge ihn hier auch ein.' : 'Zutaten waren nicht zu erkennen. Bitte unten eintragen.';
   if (!smart) return msg(hint);
-  const box = $('#imp'), here = () => $('#imp') === box && sheet.open, stop = new AbortController(), ready = busy(files.length ? 'Ich lese deine Screenshots' : 'Ich lese das Rezept', () => stop.abort());
+  const box = $('#imp'), here = () => $('#imp') === box && sheet.open, stop = new AbortController(), ready = busy(cam ? 'Ich lese dein Foto' : files.length ? 'Ich lese deine Screenshots' : 'Ich lese das Rezept', () => stop.abort());
   msg(''); // here: Wurde das Fenster inzwischen geschlossen, darf nichts in ein anderes Formular laufen
   try {
     const bilder = []; for (const f of files.slice(0, 4)) bilder.push(await shrink(f, 1600, 1400000));
@@ -382,7 +386,7 @@ async function importText(text, files = []) {
     const t = x.ingredients ? {} : L.readRecipe(x.text); if (x.link && $('#rl').value === a.link) $('#rl').value = x.link;
     put({ title: x.title || t.title || a.title, minutes: x.minutes || t.minutes, servings: x.servings || t.servings, ingredients: x.ingredients || t.ingredients, steps: x.steps || t.steps });
     if (x.foto && !ui.newPhoto) { const f = await (await fetch(x.foto, { signal: stop.signal })).blob(), p = { full: await shrink(f, 1200, 700000), thumb: await shrink(f, 280, 30000) }; if (here()) { ui.newPhoto = p; $('#prev').innerHTML = plate(p, 90); } }
-    if (here()) msg(need() ? hint : 'Ausgefüllt. Bitte kurz durchsehen, vor allem die Mengen.', need() ? 'note warn' : 'note');
+    if (here()) msg(need() ? hint : 'Ausgefüllt. Bitte kurz durchsehen, vor allem die Mengen.' + (cam && ui.shots.length < 4 ? ' Geht das Rezept auf einer anderen Seite weiter? Dann mach einfach noch ein Foto.' : ''), need() ? 'note warn' : 'note');
   } catch { if (!here()) return; put(a); msg(stop.signal.aborted ? 'Abgebrochen. Was schon da ist, bleibt stehen.' : need() ? 'Das Lesen hat gerade nicht geklappt. Versuch es gleich noch einmal. ' + (a.link ? 'Der Link bleibt gespeichert.' : '') : 'Übernommen. Bitte kurz durchsehen.', 'note warn'); } finally { ready(); }
 }
 // Großer Arbeitskreis über dem ganzen Bildschirm. Gibt die Funktion zum Beenden zurück.
@@ -522,7 +526,7 @@ const A = {
   pref: d => { const cur = D().people[me()].prefs?.[d.k]?.v, v = cur === +d.v ? null : +d.v; store.merge('people', me(), { prefs: { [d.k]: { v, n: d.n } } }); },
   rate: d => { const id = `${d.id}_${me()}`; if (D().ratings[id]?.stars === +d.v) store.del('ratings', id); else store.set('ratings', id, { stars: +d.v }); },
   dislike: d => { const id = `${d.id}_${me()}`; if (D().ratings[id]?.stars === 1) store.del('ratings', id); else { store.set('ratings', id, { stars: 1 }); rows('wishes').filter(w => w.recipeId === d.id && w.by === me()).forEach(w => store.del('wishes', w.id)); } },
-  wish: d => { const w = rows('wishes').find(x => x.recipeId === d.id && x.by === me()); if (w) return store.del('wishes', w.id); store.set('wishes', newId(), { recipeId: d.id, by: me(), at: Date.now() }); if (D().ratings[`${d.id}_${me()}`]?.stars === 1) store.del('ratings', `${d.id}_${me()}`); },
+  wish: d => { const on = wishes().some(x => x.recipeId === d.id && x.by === me()); rows('wishes').filter(x => x.recipeId === d.id && x.by === me()).forEach(x => store.del('wishes', x.id)); if (on) return; store.set('wishes', newId(), { recipeId: d.id, by: me(), at: Date.now() }); if (D().ratings[`${d.id}_${me()}`]?.stars === 1) store.del('ratings', `${d.id}_${me()}`); },
   wishDel: d => store.del('wishes', d.id),
   recNew: () => recForm(), impGo: () => importText($('#imp').value),
   impPaste: async () => { try { const t = await navigator.clipboard.readText(); if (!t.trim()) throw 0; $('#imp').value = t; importText(t); } catch { $('#imp').focus(); $('#impmsg').textContent = 'Lange in das Feld tippen und „Einfügen“ wählen, danach „Übernehmen“.'; } },
@@ -577,7 +581,7 @@ const keepCook = id => { const e = D().plan[id] || {}; return { ...(e.cook ? { c
 function changed(old) { if (old?.shopped) toast('Die Zutaten vom alten Gericht stehen noch auf der Einkaufsliste.', 'Zur Liste', () => nav('einkauf')); }
 function fill(replace) {
   const ds = L.range(planWeek, 7).filter(d => d >= today());
-  const r = L.fillPlan({ dates: ds, meals: settings().meals, who: (d, m) => needCook(d, m) ? [] : table(d, m), guests: id => { const [d, m] = id.split('_'); return needCook(d, m) ? 0 : guests(id); }, recipes: rows('recipes').filter(r => !noIng(r)), plan: D().plan, ratings: ratings(), wishes: rows('wishes').map(w => w.recipeId).filter(Boolean), maxMinutes: settings().maxMinutes, replace });
+  const r = L.fillPlan({ dates: ds, meals: settings().meals, who: (d, m) => needCook(d, m) ? [] : table(d, m), guests: id => { const [d, m] = id.split('_'); return needCook(d, m) ? 0 : guests(id); }, recipes: rows('recipes').filter(r => !noIng(r)), plan: D().plan, ratings: ratings(), wishes: wishes().map(w => w.recipeId).filter(Boolean), maxMinutes: settings().maxMinutes, replace });
   r.entries.forEach(e => store.set('plan', e.id, { ...keepCook(e.id), ...(e.recipeId ? { recipeId: e.recipeId } : {}) }));
   toast(r.empty.length ? `${r.empty.length} ${r.empty.length === 1 ? 'Mahlzeit bleibt' : 'Mahlzeiten bleiben'} offen. Dafür fehlt ein Rezept, das für alle passt.` : 'Die Woche steht. Antippen zum Austauschen.');
 }
@@ -624,6 +628,11 @@ const C = {
   cookon: el => { const d = el.dataset.id.split('_')[0]; if (!el.value || el.value <= d) store.merge('plan', el.dataset.id, { cookOn: el.value && el.value < d ? el.value : null }); else toast('Vorkochen geht nur vor dem Essen.'); },
   lock: el => store.merge('plan', el.dataset.id, { locked: el.checked }), maincook: el => store.merge('settings', 'haushalt', { cook: el.value }), whocooks: el => store.merge('plan', el.dataset.id, { cook: el.value || null }),
   shop: el => { const id = el.dataset.id, x = D().shopping[id], done = el.checked ? Date.now() : 0; store.merge('shopping', id, { done }); if (!done) return; const b = rows('basics').find(b => L.keyOf(b.name) === L.keyOf(x.n) && !b.have); if (b) store.merge('basics', b.id, { have: true }); toast(`${x.n} ist im Wagen.`, 'Rückgängig', () => { store.merge('shopping', id, { done: 0 }); if (b) store.merge('basics', b.id, { have: false }); }); },
+  impc: el => { // Mehrere Seiten: alle Fotos gemeinsam neu lesen. Was von Hand geändert wurde, bleibt.
+    const f = el.files[0]; el.value = ''; if (!f) return;
+    if (ui.shots.length) for (const [i, v] of Object.entries(ui.auto)) if ($(i)?.value === v) $(i).value = '';
+    ui.auto = {}; ui.shots = [...ui.shots, f].slice(-4); importText($('#imp').value, ui.shots, true);
+  },
   impf: el => { const f = [...el.files]; el.value = ''; if (f.length) importText($('#imp').value, f); },
   basic: el => { if (setBasic(el.dataset.id, el.checked)) toast(`${D().basics[el.dataset.id].name} steht auf der Einkaufsliste.`); },
   photo: async el => { const f = el.files[0]; if (!f) return; try { const p = { full: await shrink(f, 1200, 700000), thumb: await shrink(f, 280, 30000) }; if (!sheet.open) return; ui.newPhoto = p; $('#prev').innerHTML = plate(p, 90); } catch { toast('Dieses Bild lässt sich nicht öffnen. Versuch ein JPG oder einen Screenshot.'); } },

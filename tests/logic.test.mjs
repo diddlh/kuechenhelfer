@@ -128,3 +128,7 @@ test('Kochen: Zutaten zum Schritt', () => {
   assert.ok(!n(['Kartoffeln kochen', 'Die restlichen Zutaten unterheben'], 1).includes('Kartoffeln'));
   assert.ok(n('Mit den Gewürzen abschmecken').includes('Paprikapulver'));
 });
+test('Wunsch gilt, bis das Gericht einmal da war', () => {
+  const w = { recipeId: 'r', at: new Date('2027-01-04T10:00').getTime() }, o = (k, now) => L.openWish(w, { [k]: { recipeId: 'r' } }, now);
+  assert.ok(o('2027-01-03_a', '2027-01-08')); assert.ok(o('2027-01-07_a', '2027-01-07')); assert.ok(!o('2027-01-07_a', '2027-01-08')); assert.ok(L.openWish({ text: 'Lasagne' }, {}, '2027-01-08'));
+});

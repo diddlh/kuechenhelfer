@@ -52,7 +52,8 @@ Die Zeiten stehen ganz oben in `Code.gs` bei `ZEITEN`.
 ## Rezepte von Instagram und Pinterest
 - **Teilen:** In der anderen App auf Teilen, dann auf **Mehr** oder **Teilen über** und **Küchenhelfer** wählen. Die App muss über Chrome installiert sein.
 - **Kopieren:** Rezepte > **+** > **Einfügen**.
-- **Screenshots:** Aus der Galerie teilen oder bei **+** auf „Screenshots lesen“ tippen. Das klappt auch bei Instagram, das seinen Text meist nicht hergibt.
+- **Kamera:** Kochbuch oder Zeitschrift bei **+** mit „Kamera“ fotografieren. Bei mehreren Seiten einfach weitere Fotos machen, höchstens vier.
+- **Screenshots:** Aus der Galerie teilen oder bei **+** auf „Screenshots“ tippen. Das klappt auch bei Instagram, das seinen Text meist nicht hergibt.
 
 ## Kochen
 „Jetzt kochen“ zeigt je Schritt die Zutaten, die dort vorkommen. Steht im Schritt „alle Zutaten“, erscheinen alle. Ein Rezept bearbeiten und ein Foto hinzufügen kann jeder, direkt oben im Rezept.

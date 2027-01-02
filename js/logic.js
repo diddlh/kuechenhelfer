@@ -256,6 +256,8 @@ export function score(recipe, ctx) {
   return s;
 }
 
+// Ein Wunsch gilt, bis das Gericht danach einmal auf dem Tisch war.
+export const openWish = (w, plan, now) => !w.recipeId || !Object.entries(plan).some(([k, e]) => e.recipeId === w.recipeId && k.slice(0, 10) >= iso(new Date(w.at || 0)) && k.slice(0, 10) < now);
 // Füllt leere Felder. Gibt neue Einträge zurück, verändert nichts.
 export function fillPlan({ dates, meals, who, guests = () => 0, recipes, plan, ratings, wishes, maxMinutes, replace = false, rnd = Math.random }) {
   const uses = {}, out = [], empty = [], left = new Set(wishes), first = dates[0], last = dates.at(-1);

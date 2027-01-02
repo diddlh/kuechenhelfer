@@ -1,6 +1,6 @@
 // Macht die App offline nutzbar. VERSION setzt tools/release.mjs automatisch,
 // dadurch merken die Handys, dass es eine neue Fassung gibt.
-const VERSION = 'f757dc823b';
+const VERSION = '40fa1c5e18';
 const FILES = ['./', 'app.css', 'manifest.webmanifest', 'js/app.js', 'js/logic.js', 'js/store.js', 'js/seed.js', 'js/config.js', 'vendor/firebase.js', 'vendor/schrift.woff2', 'icons/topf.svg', 'icons/topf-192.png'];
 self.addEventListener('install', e => e.waitUntil(caches.open('kh-' + VERSION).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' }))))));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('kh-') && k !== 'kh-' + VERSION).map(k => caches.delete(k)))).then(() => self.clients.claim())));
